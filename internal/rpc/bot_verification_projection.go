@@ -257,6 +257,29 @@ func (r *Router) peerBotVerification(ctx context.Context, peer domain.Peer) (tg.
 	return tgBotVerification(mark.Projection())
 }
 
+// adaptVerificationDescription turns generic verification wording
+// ("Верифицировано организацией «...».") into natural entity-specific text
+// matching original Telegram ("Этот аккаунт / бот / канал / группа
+// верифицирован(а) организацией «...».").
+func adaptVerificationDescription(desc, peerKind string) string {
+	trimmed := strings.TrimSpace(desc)
+	const genericPrefix = "Верифицировано организацией "
+	if !strings.HasPrefix(trimmed, genericPrefix) {
+		return trimmed
+	}
+	orgPart := strings.TrimPrefix(trimmed, genericPrefix)
+	switch peerKind {
+	case "bot":
+		return "Этот бот верифицирован организацией " + orgPart
+	case "channel":
+		return "Этот канал верифицирован организацией " + orgPart
+	case "group":
+		return "Эта группа верифицирована организацией " + orgPart
+	default:
+		return "Этот аккаунт верифицирован организацией " + orgPart
+	}
+}
+
 // applyBotVerificationToUserFull sets userFull#6cbe645
 // bot_verification:flags2.12.
 //
@@ -272,6 +295,11 @@ func (r *Router) applyBotVerificationToUserFull(ctx context.Context, userID int6
 	full.Flags2.Unset(12)
 	full.BotVerification = tg.BotVerification{}
 	if value, ok := r.peerBotVerification(ctx, domain.Peer{Type: domain.PeerTypeUser, ID: userID}); ok {
+		kind := "user"
+		if r.userIsBot(ctx, userID) {
+			kind = "bot"
+		}
+		value.Description.Text = adaptVerificationDescription(value.Description.Text, kind)
 		full.SetBotVerification(value)
 	}
 }
@@ -306,6 +334,13 @@ func (r *Router) applyBotVerificationToChannelFull(ctx context.Context, channelI
 	full.Flags2.Unset(17)
 	full.BotVerification = tg.BotVerification{}
 	if value, ok := r.peerBotVerification(ctx, domain.Peer{Type: domain.PeerTypeChannel, ID: channelID}); ok {
+		kind := "channel"
+		if r.deps.Channels != nil {
+			if view, err := r.deps.Channels.GetChannel(ctx, 0, channelID); err == nil && view.Channel.Megagroup {
+				kind = "group"
+			}
+		}
+		value.Description.Text = adaptVerificationDescription(value.Description.Text, kind)
 		full.SetBotVerification(value)
 	}
 }

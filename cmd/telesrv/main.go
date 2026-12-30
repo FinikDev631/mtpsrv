@@ -1563,7 +1563,19 @@ func run(logger *zap.Logger, level zap.AtomicLevel, opts runOptions) error {
 		botsOptions = append(botsOptions, botsapp.WithServerlessProvisioner(serverless.NewProvisioner(serverlessStore.RegisterApp)))
 	}
 	botsService := botsapp.NewService(userStore, botStore, messageStore, botsOptions...)
-	adminAlertsService := adminalerts.NewService(botsService, adminalerts.ParseUserIDs(os.Getenv("TELESRV_ADMIN_ALERT_USER_IDS")))
+	adminAlertRaw := strings.TrimSpace(os.Getenv("TELESRV_ADMIN_ALERT_USER_IDS"))
+	if adminAlertRaw == "" {
+		if rawEnv, rerr := os.ReadFile(".env"); rerr == nil {
+			for _, line := range strings.Split(strings.ReplaceAll(string(rawEnv), "\r\n", "\n"), "\n") {
+				t := strings.TrimSpace(line)
+				if strings.HasPrefix(t, "TELESRV_ADMIN_ALERT_USER_IDS=") {
+					adminAlertRaw = strings.Trim(strings.TrimPrefix(t, "TELESRV_ADMIN_ALERT_USER_IDS="), "\"' ")
+					break
+				}
+			}
+		}
+	}
+	adminAlertsService := adminalerts.NewService(botsService, adminalerts.ParseUserIDs(adminAlertRaw))
 	if adminAlertsService.Enabled() {
 		logbuf.Default.SetOnError(adminAlertsService.NotifyServerError)
 		logger.Info("admin telegram alerts enabled (777000)", zap.Int64s("recipients", adminAlertsService.Recipients()))

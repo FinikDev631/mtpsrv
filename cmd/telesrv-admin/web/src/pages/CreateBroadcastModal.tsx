@@ -130,9 +130,17 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
     reader.readAsDataURL(file);
   }
 
+  function normalizeURL(raw: string): string {
+    const v = raw.trim();
+    if (!v) return "";
+    if (/^https?:\/\//i.test(v) || /^tg:\/\//i.test(v)) return v;
+    return "https://" + v;
+  }
+
   function addButton() {
-    if (!btnText.trim() || !btnURL.trim()) return;
-    setButtons((prev) => [...prev, { text: btnText.trim(), url: btnURL.trim() }]);
+    const url = normalizeURL(btnURL);
+    if (!btnText.trim() || !url) return;
+    setButtons((prev) => [...prev, { text: btnText.trim(), url }]);
     setBtnText("");
     setBtnURL("");
   }
@@ -256,14 +264,21 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
             tone="primary"
             disabled={!valid}
             path="/api/actions/create-broadcast"
-            payload={() => ({
-              message: message.trim(),
-              parse_mode: "HTML",
-              ...(photoBase64 ? { photo_base64: photoBase64 } : {}),
-              ...(buttons.length > 0 ? { buttons } : {}),
-              target_mode: targetMode,
-              user_ids: targetMode === "selected" ? selectedUserIDs ?? [] : []
-            })}
+            payload={() => {
+              const effectiveButtons = [...buttons];
+              const pendingURL = normalizeURL(btnURL);
+              if (btnText.trim() && pendingURL) {
+                effectiveButtons.push({ text: btnText.trim(), url: pendingURL });
+              }
+              return {
+                message: message.trim(),
+                parse_mode: "HTML",
+                ...(photoBase64 ? { photo_base64: photoBase64 } : {}),
+                ...(effectiveButtons.length > 0 ? { buttons: effectiveButtons } : {}),
+                target_mode: targetMode,
+                user_ids: targetMode === "selected" ? selectedUserIDs ?? [] : []
+              };
+            }}
             onDone={() => {
               onCreated();
               onClose();

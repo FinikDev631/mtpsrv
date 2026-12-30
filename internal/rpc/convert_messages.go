@@ -65,7 +65,9 @@ func tgMessage(m domain.Message) tg.MessageClass {
 		PeerID:      peer,
 		Date:        m.Date,
 		Message:     m.Body,
-		Entities:    tgMessageEntities(m.Entities),
+	}
+	if entities := tgMessageEntities(m.Entities); len(entities) > 0 {
+		msg.SetEntities(entities)
 	}
 	if m.EditDate != 0 {
 		msg.SetEditDate(m.EditDate)
