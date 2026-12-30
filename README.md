@@ -82,7 +82,17 @@ flowchart LR
 
 ## Быстрый старт
 
-### Требования
+### Автоустановка на VPS в 1 команду (Ubuntu / Debian)
+
+Установщик сам поставит PostgreSQL, Redis, Go, склонирует репозиторий в `/opt/mtpsrv`, сгенерирует криптостойкий пароль и ключи `.env`, соберёт бинарники, поднимет `systemd`-сервисы (`mtpsrv` и `mtpsrv-admin`), откроет порты UFW и выведет готовый адрес админки + публичный RSA-ключ:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FinikDev631/mtpsrv/main/scripts/install-vps.sh | sudo bash
+```
+
+> Повторный запуск этой же команды безопасно обновит сервер до последнего коммита без потери `.env` и базы данных.
+
+### Требования (ручная сборка)
 
 - **Go 1.24+** и **Node.js 20+**
 - **PostgreSQL 16/17** и **Redis**
