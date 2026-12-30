@@ -833,7 +833,7 @@ input:-webkit-autofill:focus {
 
 .mtpsrv-hero-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -1128,5 +1128,170 @@ input:-webkit-autofill:focus {
   }
   .mtpsrv-quick-tabs {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* --- Telegram 777000 Alerts Panel (MD3 Purple Bento) --- */
+.mtpsrv-alerts-wrap {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.mtpsrv-alerts-top {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(260px, 1.35fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(208, 188, 255, 0.06);
+  border: 1px solid rgba(208, 188, 255, 0.18);
+}
+
+.mtpsrv-alerts-master {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.mtpsrv-alerts-master-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.mtpsrv-alerts-master-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mtpsrv-alerts-master-copy small {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.mtpsrv-alerts-recipients {
+  display: grid;
+  gap: 5px;
+}
+
+.mtpsrv-alerts-recipients label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mtpsrv-alerts-recipients input {
+  width: 100%;
+  min-width: 0;
+}
+
+.mtpsrv-alerts-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mtpsrv-alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mtpsrv-alert-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(208, 188, 255, 0.14);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+  text-align: left;
+  width: 100%;
+}
+
+.mtpsrv-alert-card:hover {
+  border-color: rgba(208, 188, 255, 0.34);
+  background: rgba(208, 188, 255, 0.06);
+}
+
+.mtpsrv-alert-card.is-on {
+  border-color: rgba(208, 188, 255, 0.38);
+  background: rgba(208, 188, 255, 0.08);
+}
+
+.mtpsrv-alert-card-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mtpsrv-alert-card-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.mtpsrv-alert-card-copy small {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.mtpsrv-md3-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(208, 188, 255, 0.28);
+  transition: background 160ms ease, border-color 160ms ease;
+  margin-top: 2px;
+}
+
+.mtpsrv-md3-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: #cac4d0;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.mtpsrv-md3-switch.is-on {
+  background: #d0bcff;
+  border-color: #d0bcff;
+}
+
+.mtpsrv-md3-switch.is-on::after {
+  transform: translateX(18px);
+  background: #381e72;
+}
+
+@media (max-width: 1120px) {
+  .mtpsrv-alerts-top {
+    grid-template-columns: 1fr;
+  }
+  .mtpsrv-alerts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .mtpsrv-alerts-grid {
+    grid-template-columns: 1fr;
   }
 }

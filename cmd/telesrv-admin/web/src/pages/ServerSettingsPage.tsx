@@ -1109,16 +1109,16 @@ export function AdminAlertsSection() {
   ];
 
   return (
-    <section className="section-block">
+    <section className="section-block" style={{ margin: 0 }}>
       <SectionHead
         title="Алерты админу в Telegram (от 777000)"
-        text="Укажите ID аккаунтов Telegram и выберите, какие именно события должны приходить в личные сообщения от @mtpsrv."
+        text="Укажите ID аккаунтов и выберите события — настройки применяются мгновенно без перезапуска."
       />
 
       {loading ? (
         <LoadingSurface label="Загрузка настроек алертов..." />
       ) : (
-        <div style={{ display: "grid", gap: 16, maxWidth: 780 }}>
+        <div className="mtpsrv-alerts-wrap">
           {error && <Alert>{error}</Alert>}
           {notice && (
             <div style={{ padding: "10px 14px", borderRadius: 14, background: "rgba(46, 132, 86, 0.22)", color: "#8af0b6", fontWeight: 600, fontSize: 13.5 }}>
@@ -1126,62 +1126,59 @@ export function AdminAlertsSection() {
             </div>
           )}
 
-          <div style={{ padding: 16, borderRadius: 16, background: "rgba(208, 188, 255, 0.06)", border: "1px solid rgba(208, 188, 255, 0.2)", display: "grid", gap: 12 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, cursor: "pointer" }}>
-              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-              <span>Включить отправку алертов в Telegram от 777000 (@mtpsrv)</span>
-            </label>
+          <div className="mtpsrv-alerts-top">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              className="mtpsrv-alerts-master"
+              style={{ background: "none", border: 0, padding: 0, textAlign: "left", color: "inherit" }}
+              onClick={() => setEnabled((v) => !v)}
+            >
+              <span className="mtpsrv-alerts-master-copy">
+                <strong>Отправка алертов от 777000</strong>
+                <small>{enabled ? "Включено — уведомления приходят в @mtpsrv" : "Выключено — алерты не отправляются"}</small>
+              </span>
+              <span className={`mtpsrv-md3-switch ${enabled ? "is-on" : ""}`} aria-hidden="true" />
+            </button>
 
-            <label className="form-field" style={{ margin: 0 }}>
-              <span>ID аккаунтов-получателей (через запятую или пробел)</span>
+            <div className="mtpsrv-alerts-recipients">
+              <label htmlFor="mtpsrv-alert-recipients">ID получателей (через запятую или пробел)</label>
               <input
+                id="mtpsrv-alert-recipients"
                 value={rawRecipients}
                 onChange={(e) => setRawRecipients(e.target.value)}
                 placeholder="например 1780243200, 1780243201"
               />
-              <small className="entity-subtitle">
-                Можно указать один или несколько аккаунтов Telegram — уведомления придут каждому.
-              </small>
-            </label>
+            </div>
+
+            <div className="mtpsrv-alerts-actions">
+              <button className="btn primary" type="button" onClick={() => void save()} disabled={saving}>
+                {saving ? "Сохранение..." : "Сохранить"}
+              </button>
+              <button className="btn" type="button" onClick={() => void sendTest()} disabled={testing}>
+                {testing ? "Отправка..." : "Тест в TG"}
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong style={{ fontSize: 14 }}>Какие события присылать:</strong>
+          <div className="mtpsrv-alerts-grid" style={{ opacity: enabled ? 1 : 0.55 }}>
             {eventToggles.map((item) => (
-              <label
+              <button
                 key={item.label}
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 12,
-                  padding: "11px 14px",
-                  borderRadius: 14,
-                  background: "rgba(255, 255, 255, 0.03)",
-                  border: "1px solid rgba(208, 188, 255, 0.14)",
-                  cursor: "pointer"
-                }}
+                type="button"
+                role="switch"
+                aria-checked={item.value}
+                className={`mtpsrv-alert-card ${item.value ? "is-on" : ""}`}
+                onClick={() => item.set(!item.value)}
               >
-                <input
-                  type="checkbox"
-                  checked={item.value}
-                  onChange={(e) => item.set(e.target.checked)}
-                  style={{ marginTop: 3 }}
-                />
-                <span>
-                  <strong style={{ display: "block", fontSize: 14 }}>{item.label}</strong>
-                  <small className="entity-subtitle">{item.desc}</small>
+                <span className="mtpsrv-alert-card-copy">
+                  <strong>{item.label}</strong>
+                  <small>{item.desc}</small>
                 </span>
-              </label>
+                <span className={`mtpsrv-md3-switch ${item.value ? "is-on" : ""}`} aria-hidden="true" />
+              </button>
             ))}
-          </div>
-
-          <div className="toolbar" style={{ gap: 10 }}>
-            <button className="btn primary" type="button" onClick={() => void save()} disabled={saving}>
-              {saving ? "Сохранение..." : "Сохранить настройки"}
-            </button>
-            <button className="btn" type="button" onClick={() => void sendTest()} disabled={testing}>
-              {testing ? "Отправка..." : "Отправить тест-алерт в TG"}
-            </button>
           </div>
         </div>
       )}
