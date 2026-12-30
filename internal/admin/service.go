@@ -2118,7 +2118,7 @@ func (s *Service) GrantStars(ctx context.Context, req GrantStarsRequest) (Comman
 		if req.DryRun {
 			return CommandResult{Message: "dry-run completed", Details: details}, nil
 		}
-		balance, err := s.stars.Credit(ctx, req.UserID, req.Amount, domain.StarsReasonAdjust, domain.Peer{}, "Admin Stars grant", req.Reason)
+		balance, err := s.stars.Credit(ctx, req.UserID, req.Amount, domain.StarsReasonAdjust, domain.Peer{Type: domain.PeerTypeUser, ID: domain.OfficialSystemUserID}, "mtpsrv", req.Reason)
 		if err != nil {
 			return CommandResult{}, err
 		}
@@ -2209,7 +2209,8 @@ func (s *Service) sendGiftStarsBubble(
 			},
 		},
 	}
-	_, err := richCreator.CreateRich(ctx, "", "", media, nil, mode, userIDs, actor)
+	fallbackText := fmt.Sprintf("⭐ +%d Stars от mtpsrv", stars)
+	_, err := richCreator.CreateRich(ctx, fallbackText, "", media, nil, mode, userIDs, actor)
 	return err
 }
 
