@@ -140,6 +140,14 @@ copy .env.example .env
 
 ---
 
+## Redis readiness (Windows development)
+
+Native Windows development uses `TELESRV_REDIS_ADDR=127.0.0.1:6399` and the installed Memurai service. The Rust control center checks the exact configured endpoint with Redis PING (and AUTH if configured). If the local native endpoint is unavailable, it requests a normal service start, waits for readiness, and displays a diagnostic instead of launching a server that immediately exits. It never silently connects to another Redis instance or initializes a fresh cache.
+
+If Memurai is stuck in START_PENDING or Windows denies service access, open Services (`services.msc`) with administrator rights and repair/restart that service. Check `memurai-cli -h 127.0.0.1 -p 6399 PING` before retrying. Do not delete the Redis data directory.
+
+For the development Docker Compose dependencies, PostgreSQL is published on host port 15432 and Redis on host port 16379. When using that stack, explicitly configure the corresponding PostgreSQL DSN and `TELESRV_REDIS_ADDR=127.0.0.1:16379` in your local .env; a running container at 16379 does not make Redis at 6399 ready.
+
 ## Подарки Star Gifts (`giftfetch`)
 
 Репозиторий не содержит тяжёлых дампов БД и архивов подарков. Вы можете выгрузить актуальный каталог официальных подарков напрямую из Telegram и загрузить его через админку (поддерживается выбор через `Shift+Click` / `Ctrl+Click` и массовый импорт пачкой):

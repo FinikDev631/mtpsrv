@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod redis_dep;
+
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, RichText, Stroke, Vec2};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader};
@@ -136,6 +138,7 @@ impl MtpSrvApp {
         let root_dir = resolve_root_dir();
         let (mtproto_addr, admin_addr, admin_api, bot_api, public_web) = resolve_addresses(&root_dir);
         let admin_url = format!("http://{admin_addr}");
+        let (redis_addr, _) = resolve_redis(&root_dir);
 
         let mut procs = HashMap::new();
         procs.insert("mtpsrv".into(), ManagedProc { child: None, pid: None, last_exit: String::new() });
@@ -151,7 +154,7 @@ impl MtpSrvApp {
                 PortStatus { name: "Bot API (190+)", addr: bot_api.clone(), url: Some(format!("http://{bot_api}")), desc: "Локальный Bot API шлюз", online: false, latency_ms: 0 },
                 PortStatus { name: "Public Web", addr: public_web.clone(), url: Some(format!("http://{public_web}/healthz")), desc: "Ссылки и /healthz", online: false, latency_ms: 0 },
                 PortStatus { name: "PostgreSQL", addr: "127.0.0.1:5432".into(), url: None, desc: "Основная БД", online: false, latency_ms: 0 },
-                PortStatus { name: "Redis", addr: "127.0.0.1:6399".into(), url: None, desc: "Кэш и доставка обновлений", online: false, latency_ms: 0 },
+                PortStatus { name: "Redis", addr: redis_addr, url: None, desc: "Кэш и доставка обновлений", online: false, latency_ms: 0 },
             ],
             running_tasks: HashMap::new(),
             admin_url,
@@ -182,7 +185,8 @@ impl MtpSrvApp {
             }
             let (pg_addr, pg_ok, pg_ms) = probe_first(&["127.0.0.1:5432", "127.0.0.1:15432", "127.0.0.1:55432"]);
             results.push(PortStatus { name: "PostgreSQL", addr: pg_addr, url: None, desc: "Основная БД", online: pg_ok, latency_ms: pg_ms });
-            let (rd_addr, rd_ok, rd_ms) = probe_first(&["127.0.0.1:6399", "127.0.0.1:16379", "127.0.0.1:6379"]);
+            let (rd_addr, rd_password) = resolve_redis(&bg_root);
+            let (rd_ok, rd_ms) = redis_dep::ping(&rd_addr, &rd_password);
             results.push(PortStatus { name: "Redis", addr: rd_addr, url: None, desc: "Кэш и доставка обновлений", online: rd_ok, latency_ms: rd_ms });
 
             if let Ok(mut s) = bg_state.lock() {
@@ -256,6 +260,27 @@ impl MtpSrvApp {
             "mtpsrv-admin" => "mtpsrv-admin.exe",
             _ => return,
         };
+        // Do not launch the server just to let it fail after repeated Redis dials.
+        // Never silently switch to a different Redis instance or database.
+        if name == "mtpsrv" {
+            let (addr, password) = resolve_redis(&self.root_dir);
+            if !redis_dep::ping(&addr, &password).0 {
+                if redis_dep::is_native_dev_service(&addr) {
+                    if let Ok(mut s) = self.state.lock() {
+                        s.push_log("tools", LogLevel::Info, format!("[launcher] Redis {addr} is not ready; requesting start of Memurai service."));
+                    }
+                    try_start_local_redis(&addr, &password);
+                }
+                if !redis_dep::ping(&addr, &password).0 {
+                    let msg = redis_dep::unavailable_message(&addr);
+                    if let Ok(mut s) = self.state.lock() {
+                        s.push_log(name, LogLevel::Err, msg.clone());
+                        s.set_toast(msg);
+                    }
+                    return;
+                }
+            }
+        }
         // Auto-start bundled local PostgreSQL 17 cluster (:15432) if configured and stopped.
         if (name == "mtpsrv" || name == "mtpsrv-admin")
             && self.root_dir.join("data\\pgdata\\PG_VERSION").exists()
@@ -1402,6 +1427,43 @@ fn resolve_addresses(root: &Path) -> (String, String, String, String, String) {
         pick("TELESRV_PUBLIC_HTTP_ADDR", "127.0.0.1:2401"),
     )
 }
+
+// Read exactly the endpoint the server will use, respecting inherited env.
+fn resolve_redis(root: &Path) -> (String, String) {
+    let file = parse_dot_env(&root.join(".env"));
+    let process_addr = std::env::var("TELESRV_REDIS_ADDR").ok();
+    let addr = redis_dep::configured_addr(process_addr.as_deref(), file.get("TELESRV_REDIS_ADDR").map(String::as_str));
+    let password = std::env::var("TELESRV_REDIS_PASSWORD").ok()
+        .or_else(|| file.get("TELESRV_REDIS_PASSWORD").cloned()).unwrap_or_default();
+    (addr, password)
+}
+
+// The service is user-installed. Do not start a second Redis instance, change its
+// data directory, elevate privileges, or kill a service in START_PENDING.
+#[cfg(windows)]
+fn try_start_local_redis(addr: &str, password: &str) {
+    if !redis_dep::is_native_dev_service(addr) { return; }
+    let mut cmd = Command::new("sc.exe");
+    cmd.args(["start", "Memurai"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    hide_window(&mut cmd);
+    let mut helper = cmd.spawn().ok();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if redis_dep::ping(addr, password).0 { break; }
+        if let Some(child) = helper.as_mut() {
+            if matches!(child.try_wait(), Ok(Some(_))) { helper = None; }
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+    if let Some(mut child) = helper {
+        // This is only the short-lived sc.exe client, not the Redis service.
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+#[cfg(not(windows))]
+fn try_start_local_redis(_addr: &str, _password: &str) {}
 
 fn probe_tcp(addr: &str) -> (bool, u128) {
     let start = Instant::now();
