@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod redis_dep;
+mod process_status;
 
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, RichText, Stroke, Vec2};
 use std::collections::{HashMap, VecDeque};
@@ -260,6 +261,18 @@ impl MtpSrvApp {
             "mtpsrv-admin" => "mtpsrv-admin.exe",
             _ => return,
         };
+        // An open endpoint is not proof of process identity. Never launch a
+        // competing process or stop an unmanaged listener on that basis.
+        let (mtp, adm, api, bot, web) = resolve_addresses(&self.root_dir);
+        let endpoints = if name == "mtpsrv" { vec![mtp, api, bot, web] } else { vec![adm] };
+        if let Some(addr) = endpoints.iter().find(|addr| probe_tcp(addr).0) {
+            let msg = format!("{name}: endpoint {addr} is already online; a second instance was not started.");
+            if let Ok(mut s) = self.state.lock() {
+                s.push_log(name, LogLevel::Warn, msg.clone());
+                s.set_toast(msg);
+            }
+            return;
+        }
         // Do not launch the server just to let it fail after repeated Redis dials.
         // Never silently switch to a different Redis instance or database.
         if name == "mtpsrv" {
@@ -675,6 +688,8 @@ impl MtpSrvApp {
         proc_mtp: &(Option<u32>, String),
         proc_adm: &(Option<u32>, String),
     ) {
+        let mtp_status = process_status::classify(proc_mtp.0, ports.iter().any(|p| p.online && matches!(p.name, "MTProto Сервер" | "Admin API" | "Bot API (190+)" | "Public Web")));
+        let adm_status = process_status::classify(proc_adm.0, ports.iter().any(|p| p.online && p.name == "Веб-админка"));
         egui::ScrollArea::vertical().show(ui, |ui| {
             // Process cards row
             ui.columns(2, |cols| {
@@ -682,22 +697,25 @@ impl MtpSrvApp {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("MTProto Сервер (mtpsrv.exe)").size(16.0).color(MD_ON_SURFACE));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if let Some(pid) = proc_mtp.0 {
-                                md_chip(ui, &format!("РАБОТАЕТ · PID {pid}"), MD_OK_CONTAINER, MD_OK);
-                            } else {
-                                md_chip(ui, "ОСТАНОВЛЕН", MD_SURFACE_HIGHEST, MD_ON_SURFACE_VARIANT);
-                            }
+                            process_status_chip(ui, mtp_status);
                         });
                     });
                     ui.label(RichText::new("MTProto :2398  |  Admin API :2599  |  Bot API :8081  |  Web :2401").size(12.0).color(MD_ON_SURFACE_VARIANT));
-                    if !proc_mtp.1.is_empty() && proc_mtp.0.is_none() {
+                    if !proc_mtp.1.is_empty() && mtp_status == process_status::Status::Offline {
                         ui.label(RichText::new(format!("Статус: {}", proc_mtp.1)).size(12.0).color(MD_ERR));
+                    }
+                    if mtp_status == process_status::Status::External {
+                        ui.label(RichText::new("Порт доступен, процесс запущен вне этого пульта. Остановка и перезапуск недоступны.").size(12.0).color(MD_WARN));
                     }
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
-                        if md_filled_btn(ui, "Запустить").clicked() { self.start_proc("mtpsrv"); }
-                        if md_tonal_btn(ui, "Перезапустить").clicked() { self.stop_proc("mtpsrv"); self.start_proc("mtpsrv"); }
-                        if md_danger_btn(ui, "Остановить").clicked() { self.stop_proc("mtpsrv"); }
+                        ui.add_enabled_ui(mtp_status.can_start(), |ui| {
+                            if md_filled_btn(ui, "Запустить").clicked() { self.start_proc("mtpsrv"); }
+                        });
+                        ui.add_enabled_ui(mtp_status.can_control(), |ui| {
+                            if md_tonal_btn(ui, "Перезапустить").clicked() { self.stop_proc("mtpsrv"); self.start_proc("mtpsrv"); }
+                            if md_danger_btn(ui, "Остановить").clicked() { self.stop_proc("mtpsrv"); }
+                        });
                         if md_outlined_btn(ui, "Логи").clicked() { self.tab = Tab::Logs; self.log_stream = "mtpsrv".into(); }
                     });
                 });
@@ -706,22 +724,25 @@ impl MtpSrvApp {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Веб-админка (mtpsrv-admin.exe)").size(16.0).color(MD_ON_SURFACE));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if let Some(pid) = proc_adm.0 {
-                                md_chip(ui, &format!("РАБОТАЕТ · PID {pid}"), MD_OK_CONTAINER, MD_OK);
-                            } else {
-                                md_chip(ui, "ОСТАНОВЛЕН", MD_SURFACE_HIGHEST, MD_ON_SURFACE_VARIANT);
-                            }
+                            process_status_chip(ui, adm_status);
                         });
                     });
                     ui.label(RichText::new(format!("Адрес панели: {admin_url}  (тёмная тема, русский язык)")).size(12.0).color(MD_PRIMARY));
-                    if !proc_adm.1.is_empty() && proc_adm.0.is_none() {
+                    if !proc_adm.1.is_empty() && adm_status == process_status::Status::Offline {
                         ui.label(RichText::new(format!("Статус: {}", proc_adm.1)).size(12.0).color(MD_ERR));
+                    }
+                    if adm_status == process_status::Status::External {
+                        ui.label(RichText::new("Порт доступен, процесс запущен вне этого пульта. Остановка и перезапуск недоступны.").size(12.0).color(MD_WARN));
                     }
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
-                        if md_filled_btn(ui, "Запустить").clicked() { self.start_proc("mtpsrv-admin"); }
-                        if md_tonal_btn(ui, "Перезапустить").clicked() { self.stop_proc("mtpsrv-admin"); self.start_proc("mtpsrv-admin"); }
-                        if md_danger_btn(ui, "Остановить").clicked() { self.stop_proc("mtpsrv-admin"); }
+                        ui.add_enabled_ui(adm_status.can_start(), |ui| {
+                            if md_filled_btn(ui, "Запустить").clicked() { self.start_proc("mtpsrv-admin"); }
+                        });
+                        ui.add_enabled_ui(adm_status.can_control(), |ui| {
+                            if md_tonal_btn(ui, "Перезапустить").clicked() { self.stop_proc("mtpsrv-admin"); self.start_proc("mtpsrv-admin"); }
+                            if md_danger_btn(ui, "Остановить").clicked() { self.stop_proc("mtpsrv-admin"); }
+                        });
                         if md_outlined_btn(ui, "Логи").clicked() { self.tab = Tab::Logs; self.log_stream = "mtpsrv-admin".into(); }
                     });
                 });
@@ -1183,6 +1204,16 @@ impl MtpSrvApp {
 
 // --- MD3 UI helpers ---
 
+fn process_status_chip(ui: &mut egui::Ui, status: process_status::Status) {
+    use process_status::Status;
+    match status {
+        Status::Managed(pid, true) => md_chip(ui, &format!("РАБОТАЕТ · PID {pid}"), MD_OK_CONTAINER, MD_OK),
+        Status::Managed(pid, false) => md_chip(ui, &format!("PID {pid} · НЕТ СВЯЗИ"), MD_SURFACE_HIGHEST, MD_WARN),
+        Status::External => md_chip(ui, "ОНЛАЙН · ВНЕ ПУЛЬТА", MD_OK_CONTAINER, MD_OK),
+        Status::Offline => md_chip(ui, "ОСТАНОВЛЕН", MD_SURFACE_HIGHEST, MD_ON_SURFACE_VARIANT),
+    }
+}
+
 fn md_card(ui: &mut egui::Ui, fill: Color32, add_contents: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .fill(fill)
@@ -1408,7 +1439,8 @@ fn apply_env(cmd: &mut Command, root: &Path) {
 fn resolve_addresses(root: &Path) -> (String, String, String, String, String) {
     let env = parse_dot_env(&root.join(".env"));
     let pick = |key: &str, fallback: &str| -> String {
-        let v = env.get(key).map(|s| s.trim()).unwrap_or("");
+        let inherited = std::env::var(key).ok();
+        let v = inherited.as_deref().or_else(|| env.get(key).map(String::as_str)).unwrap_or("").trim();
         if v.is_empty() {
             fallback.to_string()
         } else if v.starts_with(':') {
