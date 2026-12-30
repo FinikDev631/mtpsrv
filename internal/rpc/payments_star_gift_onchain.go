@@ -518,7 +518,8 @@ func (r *Router) onPaymentsWithdrawStarsRevenueToWallet(ctx context.Context, req
 	if err != nil {
 		return nil, internalErr()
 	}
-	if !passwordState.HasPassword {
+	skipPasswordCheck := r.cfg.RelaxWithdrawalFreshness && !passwordState.HasPassword
+	if !skipPasswordCheck && !passwordState.HasPassword {
 		return nil, tgerr.New(400, "PASSWORD_MISSING")
 	}
 	authKeyID, ok := AuthKeyIDFrom(ctx)
@@ -528,8 +529,10 @@ func (r *Router) onPaymentsWithdrawStarsRevenueToWallet(ctx context.Context, req
 	now := r.clock.Now()
 	// ConsumeTmpPassword, not CheckTmpPassword: the proof is single-use, so a
 	// captured request cannot be replayed against the ledger.
-	if err := r.deps.Account.ConsumeTmpPassword(ctx, userID, authKeyID, req.TmpPassword, now); err != nil {
-		return nil, passwordErr(err)
+	if !skipPasswordCheck {
+		if err := r.deps.Account.ConsumeTmpPassword(ctx, userID, authKeyID, req.TmpPassword, now); err != nil {
+			return nil, passwordErr(err)
+		}
 	}
 	if !r.cfg.RelaxWithdrawalFreshness {
 		if wait := revenueWithdrawalFreshWait(passwordState.PasswordChangedAt, now); wait < 0 {

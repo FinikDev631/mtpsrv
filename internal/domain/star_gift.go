@@ -943,6 +943,7 @@ type ChannelRevenueWithdrawalRequest struct {
 	Currency               ChannelRevenueCurrency
 	Amount                 int64 // zero means bind the full balance at issuance
 	PasswordChangedAt      time.Time
+	SkipPasswordCheck      bool
 	AuthKeyID              [8]byte
 	AuthorizationCreatedAt time.Time
 	TokenDigest            []byte

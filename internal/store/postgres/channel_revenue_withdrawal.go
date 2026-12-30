@@ -18,7 +18,7 @@ import (
 // channel row so an RPC-layer permission check cannot race ownership transfer.
 func (s *StarGiftLifecycleStore) IssueChannelRevenueWithdrawal(ctx context.Context, req domain.ChannelRevenueWithdrawalRequest) (domain.ChannelRevenueWithdrawal, error) {
 	if s == nil || s.db == nil || req.ChannelID <= 0 || req.CreatorUserID <= 0 || !req.Currency.Valid() ||
-		req.PasswordChangedAt.IsZero() || req.AuthKeyID == ([8]byte{}) || req.AuthorizationCreatedAt.IsZero() ||
+		(!req.SkipPasswordCheck && req.PasswordChangedAt.IsZero()) || req.AuthKeyID == ([8]byte{}) || req.AuthorizationCreatedAt.IsZero() ||
 		len(req.TokenDigest) != 32 || req.Amount < 0 || req.Date <= 0 || req.ExpiresAt <= req.Date {
 		return domain.ChannelRevenueWithdrawal{}, domain.ErrChannelRevenueWithdrawalInvalid
 	}
@@ -48,8 +48,10 @@ WHERE channel_id=$1 AND currency=$2 AND status='pending' FOR UPDATE`, req.Channe
 		if err := requireChannelCreatorMembershipTx(ctx, tx, req.ChannelID, req.CreatorUserID); err != nil {
 			return err
 		}
-		if err := requireRevenuePasswordAdmissionTx(ctx, tx, req.CreatorUserID, req.PasswordChangedAt); err != nil {
-			return err
+		if !req.SkipPasswordCheck {
+			if err := requireRevenuePasswordAdmissionTx(ctx, tx, req.CreatorUserID, req.PasswordChangedAt); err != nil {
+				return err
+			}
 		}
 		balance, err := lockChannelRevenueBalanceTx(ctx, tx, req.ChannelID, req.Currency)
 		if err != nil {

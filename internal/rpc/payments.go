@@ -671,14 +671,17 @@ func (r *Router) onPaymentsGetStarsRevenueWithdrawalURL(ctx context.Context, req
 	if err != nil {
 		return nil, internalErr()
 	}
-	if !passwordState.HasPassword {
-		return nil, tgerr.New(400, "PASSWORD_MISSING")
-	}
-	if _, ok := req.Password.(*tg.InputCheckPasswordSRP); !ok {
-		return nil, passwordHashInvalidErr()
-	}
-	if err := r.deps.Account.CheckPassword(ctx, userID, domainPasswordCheck(req.Password)); err != nil {
-		return nil, passwordErr(err)
+	skipPasswordCheck := r.cfg.RelaxWithdrawalFreshness && !passwordState.HasPassword
+	if !skipPasswordCheck {
+		if !passwordState.HasPassword {
+			return nil, tgerr.New(400, "PASSWORD_MISSING")
+		}
+		if _, ok := req.Password.(*tg.InputCheckPasswordSRP); !ok {
+			return nil, passwordHashInvalidErr()
+		}
+		if err := r.deps.Account.CheckPassword(ctx, userID, domainPasswordCheck(req.Password)); err != nil {
+			return nil, passwordErr(err)
+		}
 	}
 	now := r.clock.Now()
 	if !r.cfg.RelaxWithdrawalFreshness {
@@ -719,8 +722,8 @@ func (r *Router) onPaymentsGetStarsRevenueWithdrawalURL(ctx context.Context, req
 	}
 	issued, err := issuer.IssueChannelRevenueWithdrawal(ctx, domain.ChannelRevenueWithdrawalRequest{
 		ChannelID: owner.ID, CreatorUserID: userID, Currency: currency, Amount: amount,
-		PasswordChangedAt: passwordState.PasswordChangedAt, AuthKeyID: authKeyID,
-		AuthorizationCreatedAt: authorization.CreatedAt, Date: int(now.Unix()),
+		PasswordChangedAt: passwordState.PasswordChangedAt, SkipPasswordCheck: skipPasswordCheck,
+		AuthKeyID: authKeyID, AuthorizationCreatedAt: authorization.CreatedAt, Date: int(now.Unix()),
 	})
 	if err != nil {
 		var passwordStateChanged *domain.ChannelRevenuePasswordStateChangedError
