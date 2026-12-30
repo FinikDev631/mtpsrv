@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"telesrv/internal/app/adminalerts"
 	"telesrv/internal/domain"
 	"telesrv/internal/logbuf"
 )
@@ -24,7 +25,11 @@ type CustomBadgeRegistrar interface {
 
 // AdminAlertsDispatcher delivers operational alerts from 777000 to configured admins.
 type AdminAlertsDispatcher interface {
+	GetConfig() adminalerts.Config
+	UpdateConfig(cfg adminalerts.Config) (adminalerts.Config, error)
 	NotifySpamBlock(userID int64, active bool, level int, permanent bool, hours int, actor, reason string)
+	NotifyBroadcast(preview string, recipientCount int)
+	NotifyVerification(peerType string, peerID int64, description string)
 	SendTestAlert(ctx context.Context) (int, error)
 }
 
@@ -123,4 +128,30 @@ func (s *Server) handleSendTestAlert(w http.ResponseWriter, r *http.Request) {
 		"status":     "sent",
 		"recipients": count,
 	})
+}
+
+func (s *Server) handleGetAlertsConfig(w http.ResponseWriter, r *http.Request) {
+	if s.adminAlerts == nil {
+		writeJSON(w, http.StatusOK, adminalerts.Config{})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.adminAlerts.GetConfig())
+}
+
+func (s *Server) handleUpdateAlertsConfig(w http.ResponseWriter, r *http.Request) {
+	if s.adminAlerts == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "admin alerts service is not configured"})
+		return
+	}
+	var cfg adminalerts.Config
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&cfg); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		return
+	}
+	saved, err := s.adminAlerts.UpdateConfig(cfg)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
 }

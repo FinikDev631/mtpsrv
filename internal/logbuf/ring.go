@@ -123,13 +123,29 @@ func extractLogTime(line, fallback string) string {
 }
 
 func detectLevel(line string) string {
+	// Parse the zap console level column (second tab-delimited field) first so
+	// JSON payloads containing `"error": "..."` inside INFO logs are never
+	// misclassified as ERROR.
+	parts := strings.SplitN(line, "\t", 3)
+	if len(parts) >= 2 {
+		switch strings.ToUpper(strings.TrimSpace(parts[1])) {
+		case "ERROR", "FATAL", "DPANIC", "PANIC":
+			return "ERROR"
+		case "WARN", "WARNING":
+			return "WARN"
+		case "DEBUG":
+			return "DEBUG"
+		case "INFO":
+			return "INFO"
+		}
+	}
 	upper := strings.ToUpper(line)
 	switch {
-	case strings.Contains(upper, "\tERROR\t") || strings.Contains(upper, "\tFATAL\t") || strings.Contains(upper, "\tDPANIC\t") || strings.Contains(upper, " ERROR "):
+	case strings.Contains(upper, "\tERROR\t") || strings.Contains(upper, "\tFATAL\t") || strings.Contains(upper, "\tDPANIC\t"):
 		return "ERROR"
-	case strings.Contains(upper, "\tWARN\t") || strings.Contains(upper, " WARN "):
+	case strings.Contains(upper, "\tWARN\t"):
 		return "WARN"
-	case strings.Contains(upper, "\tDEBUG\t") || strings.Contains(upper, " DEBUG "):
+	case strings.Contains(upper, "\tDEBUG\t"):
 		return "DEBUG"
 	default:
 		return "INFO"

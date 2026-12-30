@@ -397,6 +397,37 @@ export const api = {
     }>(`/api/server/logs?since=${since}&limit=${limit}`),
   serverTestAlert: () =>
     request<{ status: string; recipients: number }>("/api/server/test-alert", { method: "POST" }),
+  serverAlertsConfig: () =>
+    request<{
+      enabled: boolean;
+      recipient_ids: number[];
+      on_startup: boolean;
+      on_new_user: boolean;
+      on_spamblock: boolean;
+      on_server_error: boolean;
+      on_broadcast: boolean;
+      on_verification: boolean;
+    }>("/api/server/alerts-config"),
+  saveServerAlertsConfig: (cfg: {
+    enabled: boolean;
+    recipient_ids: number[];
+    on_startup: boolean;
+    on_new_user: boolean;
+    on_spamblock: boolean;
+    on_server_error: boolean;
+    on_broadcast: boolean;
+    on_verification: boolean;
+  }) =>
+    request<{
+      enabled: boolean;
+      recipient_ids: number[];
+      on_startup: boolean;
+      on_new_user: boolean;
+      on_spamblock: boolean;
+      on_server_error: boolean;
+      on_broadcast: boolean;
+      on_verification: boolean;
+    }>("/api/server/alerts-config", { method: "POST", body: JSON.stringify(cfg) }),
   // Configuration Center. Writes go through the generic action() below so they
   // use the same reason + dry_run + confirm flow as every other audited command.
   serverConfig: () => request<ConfigResponse>("/api/server/config"),

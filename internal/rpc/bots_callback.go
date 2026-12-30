@@ -54,6 +54,13 @@ func (r *Router) onMessagesGetBotCallbackAnswer(ctx context.Context, req *tg.Mes
 	if len(data) > domain.MaxCallbackDataLen {
 		return nil, dataInvalidErr()
 	}
+	// System account 777000 (@mtpsrv) broadcasts may carry inline callback
+	// buttons; acknowledge them cleanly with a toast instead of DATA_INVALID.
+	if peer.Type == domain.PeerTypeUser && peer.ID == domain.OfficialSystemUserID {
+		ans := &tg.MessagesBotCallbackAnswer{}
+		ans.SetMessage("✅ Принято")
+		return ans, nil
+	}
 	// Verify the target message exists in the requester's own box and that the peer is exactly this bot.
 	if req.MsgID <= 0 || req.MsgID > domain.MaxMessageBoxID {
 		return nil, messageIDInvalidErr()

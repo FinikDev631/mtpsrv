@@ -283,6 +283,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/bot-verification/upload-badge", s.authorized(PermissionBotVerificationManage, s.handleUploadCustomBadge))
 	mux.HandleFunc("GET /v1/server/logs", s.authenticated(s.handleServerLogs))
 	mux.HandleFunc("POST /v1/server/test-alert", s.authenticated(s.handleSendTestAlert))
+	mux.HandleFunc("GET /v1/server/alerts-config", s.authenticated(s.handleGetAlertsConfig))
+	mux.HandleFunc("POST /v1/server/alerts-config", s.authenticated(s.handleUpdateAlertsConfig))
 	mux.HandleFunc("POST /v1/accounts/delete", s.authenticated(s.handleDeleteAccount))
 	mux.HandleFunc("POST /v1/accounts/grant-premium", s.authorized(PermissionPremiumManage, s.handleGrantPremium))
 	mux.HandleFunc("POST /v1/accounts/refund-premium", s.authorized(PermissionPremiumManage, s.handleRefundPremium))
@@ -951,6 +953,13 @@ func (s *Server) handleCreateBroadcast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := service.CreateBroadcast(r.Context(), req)
+	if err == nil && s.adminAlerts != nil && result.Status == "completed" {
+		rc := 0
+		if v, ok := result.Details["recipient_count"].(int); ok {
+			rc = v
+		}
+		s.adminAlerts.NotifyBroadcast(req.Message, rc)
+	}
 	writeCommandResult(w, result, err)
 }
 

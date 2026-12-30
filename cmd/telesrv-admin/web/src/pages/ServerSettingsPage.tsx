@@ -13,7 +13,7 @@ import { withBase } from "../lib/base";
 // Server Settings: a single settings screen (owpengram layout) — a section
 // list on the left plus a search across every .env field, one section on the
 // right. Deep-linkable with ?tab or &focus.
-type SettingsSection = "status" | "logs" | "identity" | "messages" | "features" | "secrets" | "history" | `env:${string}`;
+type SettingsSection = "status" | "logs" | "alerts" | "identity" | "messages" | "features" | "secrets" | "history" | `env:${string}`;
 
 export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
   const { t } = useI18n();
@@ -79,7 +79,7 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
   const deepFeature = search?.get("feature");
   useEffect(() => {
     if (deepFeature) setSection("features");
-    else if (deepSection === "logs" || deepSection === "features" || deepSection === "secrets" || deepSection === "history") {
+    else if (deepSection === "logs" || deepSection === "alerts" || deepSection === "features" || deepSection === "secrets" || deepSection === "history") {
       setSection(deepSection);
     }
   }, [deepSection, deepFeature]);
@@ -132,6 +132,7 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
             <>
               {canManage && <SettingsNavItem label={t("serverSettings.statusLabel")} active={section === "status"} onClick={() => setSection("status")} />}
               <SettingsNavItem label="Живые логи mtpsrv" active={section === "logs"} onClick={() => setSection("logs")} />
+              {canManage && <SettingsNavItem label="Алерты в Telegram (777000)" active={section === "alerts"} onClick={() => setSection("alerts")} />}
               {canManage && <SettingsNavItem label={t("serverSettings.identityTitle")} active={section === "identity"} onClick={() => setSection("identity")} />}
               {canManage && <SettingsNavItem label={t("nav.loginMessages")} active={section === "messages"} onClick={() => setSection("messages")} />}
               <div className="settings-nav-label">{t("config.navLabel")}</div>
@@ -165,6 +166,8 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
             <ServicesTab />
           ) : section === "logs" ? (
             <LiveLogsSection />
+          ) : section === "alerts" ? (
+            <AdminAlertsSection />
           ) : section === "identity" ? (
             <IdentitySection />
           ) : section === "messages" ? (
@@ -1005,6 +1008,183 @@ function LiveLogsSection() {
           ))
         )}
       </div>
+    </section>
+  );
+}
+
+// --- Admin Alerts in Telegram (777000) Configurator -------------------
+
+function AdminAlertsSection() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [enabled, setEnabled] = useState(true);
+  const [rawRecipients, setRawRecipients] = useState("");
+  const [onStartup, setOnStartup] = useState(true);
+  const [onNewUser, setOnNewUser] = useState(true);
+  const [onSpamBlock, setOnSpamBlock] = useState(true);
+  const [onServerError, setOnServerError] = useState(true);
+  const [onBroadcast, setOnBroadcast] = useState(true);
+  const [onVerification, setOnVerification] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const cfg = await api.serverAlertsConfig();
+      setEnabled(Boolean(cfg.enabled));
+      setRawRecipients((cfg.recipient_ids ?? []).join(", "));
+      setOnStartup(Boolean(cfg.on_startup));
+      setOnNewUser(Boolean(cfg.on_new_user));
+      setOnSpamBlock(Boolean(cfg.on_spamblock));
+      setOnServerError(Boolean(cfg.on_server_error));
+      setOnBroadcast(Boolean(cfg.on_broadcast));
+      setOnVerification(Boolean(cfg.on_verification));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function parseIDs(raw: string): number[] {
+    return raw
+      .split(/[\s,;]+/)
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isSafeInteger(n) && n > 0);
+  }
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await api.saveServerAlertsConfig({
+        enabled,
+        recipient_ids: parseIDs(rawRecipients),
+        on_startup: onStartup,
+        on_new_user: onNewUser,
+        on_spamblock: onSpamBlock,
+        on_server_error: onServerError,
+        on_broadcast: onBroadcast,
+        on_verification: onVerification
+      });
+      setRawRecipients((saved.recipient_ids ?? []).join(", "));
+      setNotice("Настройки алертов сохранены и применены мгновенно (перезапуск не требуется).");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sendTest() {
+    setTesting(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await api.serverTestAlert();
+      setNotice(`Тестовое сообщение от 777000 отправлено (${res.recipients} получ.).`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  const eventToggles: Array<{ label: string; desc: string; value: boolean; set: (v: boolean) => void }> = [
+    { label: "🚀 Запуск сервера mtpsrv", desc: "Уведомление при каждом старте или перезапуске MTProto-сервера", value: onStartup, set: setOnStartup },
+    { label: "🆕 Новые регистрации", desc: "Имя, @username, телефон и ID каждого нового зарегистрированного аккаунта", value: onNewUser, set: setOnNewUser },
+    { label: "🚫 Спам-блоки (выдача и снятие)", desc: "Уровень спам-блока (1/2/3), срок, причина и кто из админов выдал", value: onSpamBlock, set: setOnSpamBlock },
+    { label: "🚨 Критические ошибки сервера", desc: "Только реальные ERROR / FATAL в логах (не чаще 1 раза в минуту на ошибку)", value: onServerError, set: setOnServerError },
+    { label: "📢 Системные рассылки", desc: "Отчёт при запуске рассылки от 777000 (количество получателей и превью)", value: onBroadcast, set: setOnBroadcast },
+    { label: "✅ Сторонние верификации", desc: "Уведомление при выдаче меток Major / Hold / кастомных значков", value: onVerification, set: setOnVerification }
+  ];
+
+  return (
+    <section className="section-block">
+      <SectionHead
+        title="Алерты админу в Telegram (от 777000)"
+        text="Укажите ID аккаунтов Telegram и выберите, какие именно события должны приходить в личные сообщения от @mtpsrv."
+      />
+
+      {loading ? (
+        <LoadingSurface label="Загрузка настроек алертов..." />
+      ) : (
+        <div style={{ display: "grid", gap: 16, maxWidth: 780 }}>
+          {error && <Alert>{error}</Alert>}
+          {notice && (
+            <div style={{ padding: "10px 14px", borderRadius: 14, background: "rgba(46, 132, 86, 0.22)", color: "#8af0b6", fontWeight: 600, fontSize: 13.5 }}>
+              {notice}
+            </div>
+          )}
+
+          <div style={{ padding: 16, borderRadius: 16, background: "rgba(208, 188, 255, 0.06)", border: "1px solid rgba(208, 188, 255, 0.2)", display: "grid", gap: 12 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, cursor: "pointer" }}>
+              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              <span>Включить отправку алертов в Telegram от 777000 (@mtpsrv)</span>
+            </label>
+
+            <label className="form-field" style={{ margin: 0 }}>
+              <span>ID аккаунтов-получателей (через запятую или пробел)</span>
+              <input
+                value={rawRecipients}
+                onChange={(e) => setRawRecipients(e.target.value)}
+                placeholder="например 1780243200, 1780243201"
+              />
+              <small className="entity-subtitle">
+                Можно указать один или несколько аккаунтов Telegram — уведомления придут каждому.
+              </small>
+            </label>
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>Какие события присылать:</strong>
+            {eventToggles.map((item) => (
+              <label
+                key={item.label}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  padding: "11px 14px",
+                  borderRadius: 14,
+                  background: "rgba(255, 255, 255, 0.03)",
+                  border: "1px solid rgba(208, 188, 255, 0.14)",
+                  cursor: "pointer"
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={item.value}
+                  onChange={(e) => item.set(e.target.checked)}
+                  style={{ marginTop: 3 }}
+                />
+                <span>
+                  <strong style={{ display: "block", fontSize: 14 }}>{item.label}</strong>
+                  <small className="entity-subtitle">{item.desc}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <div className="toolbar" style={{ gap: 10 }}>
+            <button className="btn primary" type="button" onClick={() => void save()} disabled={saving}>
+              {saving ? "Сохранение..." : "Сохранить настройки"}
+            </button>
+            <button className="btn" type="button" onClick={() => void sendTest()} disabled={testing}>
+              {testing ? "Отправка..." : "Отправить тест-алерт в TG"}
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
