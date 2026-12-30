@@ -211,6 +211,39 @@ func (s *Service) RegisterCustomBadgeVerifier(ctx context.Context, docID int64, 
 	return botID, nil
 }
 
+// DeleteCustomBadgeVerifier removes a user-uploaded custom badge verifier
+// (1250000100..1250099999) along with its active marks and icon registration.
+// Built-in Major/Hold verifiers are protected and cannot be deleted.
+func (s *Service) DeleteCustomBadgeVerifier(ctx context.Context, botID int64) error {
+	if s == nil || s.pool == nil {
+		return errors.New("database is not configured")
+	}
+	if botID < 1250000100 || botID > 1250099999 {
+		return errors.New("встроенные метки Major / Hold нельзя удалить")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var docID int64
+	_ = tx.QueryRow(ctx, `SELECT icon_document_id FROM bot_verifier_settings WHERE bot_id = $1`, botID).Scan(&docID)
+
+	if _, err := tx.Exec(ctx, `DELETE FROM custom_verifications WHERE bot_id = $1`, botID); err != nil {
+		return fmt.Errorf("delete custom verifications: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM bot_verifier_settings WHERE bot_id = $1`, botID); err != nil {
+		return fmt.Errorf("delete bot verifier settings: %w", err)
+	}
+	if docID > 0 {
+		_, _ = tx.Exec(ctx, `DELETE FROM verification_icons WHERE document_id = $1`, docID)
+	}
+	_, _ = tx.Exec(ctx, `DELETE FROM bots WHERE bot_user_id = $1`, botID)
+	_, _ = tx.Exec(ctx, `DELETE FROM users WHERE id = $1 AND is_bot = true`, botID)
+	return tx.Commit(ctx)
+}
+
 // Get returns the stored SpamBlock state for userID. Expired temporary blocks
 // are returned with Active=false.
 func (s *Service) Get(ctx context.Context, userID int64) (SpamBlock, bool, error) {

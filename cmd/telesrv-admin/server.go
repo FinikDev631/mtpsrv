@@ -289,6 +289,7 @@ func (s *server) routes() http.Handler {
 	mux.Handle("POST /api/actions/revoke-custom-verification", s.botVerificationManage(s.handleRevokeCustomVerificationAPI))
 	mux.Handle("POST /api/actions/grant-custom-verification", s.botVerificationManage(s.handleGrantCustomVerificationAPI))
 	mux.Handle("POST /api/actions/upload-verification-badge", s.botVerificationManage(s.handleUploadVerificationBadgeAPI))
+	mux.Handle("POST /api/actions/delete-verification-badge", s.botVerificationManage(s.handleDeleteVerificationBadgeAPI))
 
 	// Server Settings. One right for the whole surface (see
 	// permissionServerManage in security.go), and -- unlike the sections above

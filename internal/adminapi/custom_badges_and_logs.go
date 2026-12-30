@@ -103,6 +103,33 @@ func (s *Server) handleUploadCustomBadge(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+func (s *Server) handleDeleteCustomBadge(w http.ResponseWriter, r *http.Request) {
+	deleter, ok := s.badgeRegistrar.(interface {
+		DeleteCustomBadgeVerifier(ctx context.Context, botID int64) error
+	})
+	if !ok || deleter == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "custom badge deletion is not configured"})
+		return
+	}
+	var req struct {
+		BotID string `json:"bot_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		return
+	}
+	botID, err := strconv.ParseInt(strings.TrimSpace(req.BotID), 10, 64)
+	if err != nil || botID <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid bot_id"})
+		return
+	}
+	if err := deleter.DeleteCustomBadgeVerifier(r.Context(), botID); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "deleted", "bot_id": strconv.FormatInt(botID, 10)})
+}
+
 func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request) {
 	since, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("since")), 10, 64)
 	limit, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit")))

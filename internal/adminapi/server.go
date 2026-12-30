@@ -281,6 +281,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/accounts/{id}/spamblock", s.authenticated(s.handleGetSpamBlock))
 	mux.HandleFunc("POST /v1/accounts/spamblock/set", s.authenticated(s.handleSetSpamBlock))
 	mux.HandleFunc("POST /v1/bot-verification/upload-badge", s.authorized(PermissionBotVerificationManage, s.handleUploadCustomBadge))
+	mux.HandleFunc("POST /v1/bot-verification/delete-badge", s.authorized(PermissionBotVerificationManage, s.handleDeleteCustomBadge))
 	mux.HandleFunc("GET /v1/server/logs", s.authenticated(s.handleServerLogs))
 	mux.HandleFunc("POST /v1/server/test-alert", s.authenticated(s.handleSendTestAlert))
 	mux.HandleFunc("GET /v1/server/alerts-config", s.authenticated(s.handleGetAlertsConfig))

@@ -297,6 +297,11 @@ export const api = {
       text_color: boolean;
       size: number;
     }>("/api/actions/upload-verification-badge", { method: "POST", body: JSON.stringify(payload) }),
+  deleteVerificationBadge: (botID: string) =>
+    request<{ status: string; bot_id: string }>("/api/actions/delete-verification-badge", {
+      method: "POST",
+      body: JSON.stringify({ bot_id: botID })
+    }),
   spamBlocks: (limit = 100) =>
     request<{ rows: Array<{ user_id: number; username?: string; first_name?: string; last_name?: string; phone?: string; active: boolean; level: number; permanent: boolean; until_at?: string; reason: string; actor: string; created_at: string; updated_at: string }> }>(`/api/spamblocks?limit=${limit}`),
   accountSpamBlock: (userID: number) =>

@@ -19,6 +19,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, APIError, errorMessage } from "../api";
 import { ActionButton } from "../components/ActionButton";
 import { BotPicker } from "../components/EntityPicker";
+import { StaticLottie } from "../components/StaticLottie";
 import { Alert, Badge, EmptyRow, Metric, PageFrame, QueryPanel, SectionHead } from "../components/ui";
 import { useI18n } from "../i18n";
 import { displayUsername, formatDate } from "../lib/format";
@@ -305,6 +306,25 @@ function QuickTransparentBadgesCard({
     }
   }
 
+  async function deleteCustomBadge(botID: string, name: string) {
+    setBusy(true);
+    setErrMsg("");
+    setStatusMsg("");
+    try {
+      await api.deleteVerificationBadge(botID);
+      setStatusMsg(`Метка «${name}» удалена.`);
+      if (selectedKey === `custom_${botID}`) {
+        setSelectedKey(BUILTIN_TRANSPARENT_BADGES[0].key);
+        setDescription(BUILTIN_TRANSPARENT_BADGES[0].defaultDesc);
+      }
+      onChanged();
+    } catch (err) {
+      setErrMsg(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function grantMark() {
     if (!peerID.trim()) {
       setErrMsg("Укажите ID пользователя или канала");
@@ -402,24 +422,63 @@ function QuickTransparentBadgesCard({
 
       <div className="mtpsrv-badge-grid">
         {allBadges.map((badge) => (
-          <button
+          <div
             key={badge.key}
-            type="button"
+            role="button"
+            tabIndex={0}
             className={`mtpsrv-badge-pill ${selectedKey === badge.key ? "active" : ""}`}
+            style={{ position: "relative", cursor: "pointer" }}
             onClick={() => selectBadge(badge.key)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                selectBadge(badge.key);
+              }
+            }}
           >
             <span className="mtpsrv-badge-icon">
               {badge.shape === "custom" ? (
-                <BadgeCheck size={24} color={badge.color} />
+                <StaticLottie
+                  className="emoji-anim"
+                  cacheKey={badge.docID}
+                  loader={() => api.emojiAnimation(badge.docID)}
+                />
               ) : (
                 <TransparentBadgePreview color={badge.color} shape={badge.shape} />
               )}
             </span>
-            <span>
+            <span style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ display: "block" }}>{badge.name}</strong>
               <small className="entity-subtitle" style={{ display: "block" }}>{badge.subtitle}</small>
             </span>
-          </button>
+            {badge.shape === "custom" && (
+              <button
+                type="button"
+                className="icon-btn"
+                title={`Удалить метку «${badge.name}»`}
+                aria-label={`Удалить метку «${badge.name}»`}
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void deleteCustomBadge(badge.autoBotID, badge.name);
+                }}
+                style={{
+                  color: "#f2b8b5",
+                  background: "rgba(140, 29, 24, 0.35)",
+                  border: "1px solid rgba(242, 184, 181, 0.25)",
+                  borderRadius: 10,
+                  width: 30,
+                  height: 30,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0
+                }}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
         ))}
       </div>
 
