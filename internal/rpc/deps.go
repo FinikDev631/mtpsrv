@@ -606,6 +606,11 @@ type SpamBlockService interface {
 	IsSpamBlocked(ctx context.Context, userID int64) (bool, error)
 }
 
+// AdminAlertsService dispatches operational alerts from 777000 to admin users.
+type AdminAlertsService interface {
+	NotifyNewUser(u domain.User)
+}
+
 // AccountFreezeService exposes the account-level read-only fact used by the
 // central RPC mutation gate. It is domain-only and shared with app/help.
 type AccountFreezeService interface {
@@ -1284,6 +1289,7 @@ type Deps struct {
 	AppUpdates                   updatecdn.Resolver
 	AccountFreeze                AccountFreezeService
 	SpamBlock                    SpamBlockService
+	AdminAlerts                  AdminAlertsService
 	AccountFreezeNotifications   AccountFreezeNotificationService
 	AccountDeletionNotifications AccountDeletionNotificationService
 	AICompose                    AIComposeService

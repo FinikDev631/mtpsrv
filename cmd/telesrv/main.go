@@ -64,6 +64,7 @@ import (
 	ratingapp "telesrv/internal/app/rating"
 	secretchatapp "telesrv/internal/app/secretchat"
 	simbindapp "telesrv/internal/app/simbind"
+	"telesrv/internal/app/adminalerts"
 	spamblockapp "telesrv/internal/app/spamblock"
 	"telesrv/internal/app/stargifts"
 	"telesrv/internal/app/stars"
@@ -1562,6 +1563,12 @@ func run(logger *zap.Logger, level zap.AtomicLevel, opts runOptions) error {
 		botsOptions = append(botsOptions, botsapp.WithServerlessProvisioner(serverless.NewProvisioner(serverlessStore.RegisterApp)))
 	}
 	botsService := botsapp.NewService(userStore, botStore, messageStore, botsOptions...)
+	adminAlertsService := adminalerts.NewService(botsService, adminalerts.ParseUserIDs(os.Getenv("TELESRV_ADMIN_ALERT_USER_IDS")))
+	if adminAlertsService.Enabled() {
+		logbuf.Default.SetOnError(adminAlertsService.NotifyServerError)
+		logger.Info("admin telegram alerts enabled (777000)", zap.Int64s("recipients", adminAlertsService.Recipients()))
+		adminAlertsService.NotifyStartup(cfg.ListenAddr)
+	}
 	// The built-in ChatBot and StickersBot are seeded with the default product
 	// name in their bio (users.about) and description (bots.description). Align
 	// them with the active branding on startup so the seeded "telesrv" text is
@@ -2512,6 +2519,7 @@ func run(logger *zap.Logger, level zap.AtomicLevel, opts runOptions) error {
 		AppUpdates:                   appUpdateResolver,
 		AccountFreeze:                userProjectionFacts,
 		SpamBlock:                    spamBlockService,
+		AdminAlerts:                  adminAlertsService,
 		AccountFreezeNotifications:   adminService,
 		AccountDeletionNotifications: accountLifecycleStore,
 		AICompose:                    aiComposeService,
@@ -2937,6 +2945,7 @@ func run(logger *zap.Logger, level zap.AtomicLevel, opts runOptions) error {
 		SpamBlock:      spamBlockService,
 		BadgeUploader:  filesService,
 		BadgeRegistrar: spamBlockService,
+		AdminAlerts:    adminAlertsService,
 	}, adminService, logger.Named("adminapi")); err != nil {
 		return fmt.Errorf("start admin api: %w", err)
 	}

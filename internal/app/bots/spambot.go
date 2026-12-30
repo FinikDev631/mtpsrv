@@ -23,6 +23,15 @@ func WithSpamBlockService(sb spamBlockReader) Option {
 	}
 }
 
+// SendSystemAlert sends an operational alert message from 777000 (@mtpsrv)
+// directly to a target admin user with real-time client delivery.
+func (s *Service) SendSystemAlert(ctx context.Context, userID int64, text string) {
+	if s == nil || userID <= 0 || strings.TrimSpace(text) == "" {
+		return
+	}
+	s.sendServiceBotReply(ctx, domain.OfficialSystemUserID, userID, botReply{Text: text})
+}
+
 func (s *Service) respondAsSpamBot(userID int64, body string) {
 	mu := s.serviceBotReplyLock(domain.SpamBotUserID, userID)
 	mu.Lock()

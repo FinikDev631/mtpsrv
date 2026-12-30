@@ -96,6 +96,9 @@ func (s *Server) handleSetSpamBlock(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if s.adminAlerts != nil {
+		s.adminAlerts.NotifySpamBlock(req.UserID, req.Active, sb.Level, req.Permanent, req.Hours, req.Actor, req.Reason)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":    "applied",
 		"message":   "spamblock updated",

@@ -395,6 +395,8 @@ export const api = {
       entries: Array<{ id: number; time: string; level: string; text: string }>;
       error?: string;
     }>(`/api/server/logs?since=${since}&limit=${limit}`),
+  serverTestAlert: () =>
+    request<{ status: string; recipients: number }>("/api/server/test-alert", { method: "POST" }),
   // Configuration Center. Writes go through the generic action() below so they
   // use the same reason + dry_run + confirm flow as every other audited command.
   serverConfig: () => request<ConfigResponse>("/api/server/config"),

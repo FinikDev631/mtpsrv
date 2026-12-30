@@ -46,6 +46,8 @@ type Config struct {
 	// BadgeUploader & BadgeRegistrar enable uploading custom .svg/.tgs badges.
 	BadgeUploader  CustomBadgeUploader
 	BadgeRegistrar CustomBadgeRegistrar
+	// AdminAlerts sends operational notices from 777000 to configured admin users.
+	AdminAlerts AdminAlertsDispatcher
 }
 
 // PaymentAdmin is the payment-provider surface exposed to the admin panel. It is
@@ -234,6 +236,7 @@ func Start(ctx context.Context, cfg Config, svc Service, log *zap.Logger) (*http
 		token: cfg.Token, scoped: cfg.ScopedTokens, svc: svc,
 		payments: cfg.Payments, spamBlock: cfg.SpamBlock,
 		badgeUploader: cfg.BadgeUploader, badgeRegistrar: cfg.BadgeRegistrar,
+		adminAlerts: cfg.AdminAlerts,
 		log: log,
 	}
 	httpServer := &http.Server{
@@ -264,6 +267,7 @@ type Server struct {
 	spamBlock      SpamBlockAdmin
 	badgeUploader  CustomBadgeUploader
 	badgeRegistrar CustomBadgeRegistrar
+	adminAlerts    AdminAlertsDispatcher
 	log            *zap.Logger
 }
 
@@ -278,6 +282,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/accounts/spamblock/set", s.authenticated(s.handleSetSpamBlock))
 	mux.HandleFunc("POST /v1/bot-verification/upload-badge", s.authorized(PermissionBotVerificationManage, s.handleUploadCustomBadge))
 	mux.HandleFunc("GET /v1/server/logs", s.authenticated(s.handleServerLogs))
+	mux.HandleFunc("POST /v1/server/test-alert", s.authenticated(s.handleSendTestAlert))
 	mux.HandleFunc("POST /v1/accounts/delete", s.authenticated(s.handleDeleteAccount))
 	mux.HandleFunc("POST /v1/accounts/grant-premium", s.authorized(PermissionPremiumManage, s.handleGrantPremium))
 	mux.HandleFunc("POST /v1/accounts/refund-premium", s.authorized(PermissionPremiumManage, s.handleRefundPremium))

@@ -22,6 +22,17 @@ type Ring struct {
 	cap     int
 	entries []Entry
 	nextID  int64
+	onError func(line string)
+}
+
+// SetOnError registers a callback invoked asynchronously on ERROR/FATAL lines.
+func (r *Ring) SetOnError(fn func(line string)) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.onError = fn
+	r.mu.Unlock()
 }
 
 // Default is the process-wide ring buffer teed from mtpsrv's zap logger.
@@ -63,6 +74,11 @@ func (r *Ring) Write(p []byte) (int, error) {
 		} else {
 			copy(r.entries, r.entries[1:])
 			r.entries[len(r.entries)-1] = entry
+		}
+		if entry.Level == "ERROR" && r.onError != nil {
+			cb := r.onError
+			text := entry.Text
+			go cb(text)
 		}
 	}
 	r.mu.Unlock()

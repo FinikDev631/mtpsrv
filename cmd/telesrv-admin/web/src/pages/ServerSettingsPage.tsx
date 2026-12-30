@@ -811,6 +811,8 @@ function LiveLogsSection() {
   const [levelFilter, setLevelFilter] = useState<"ALL" | "INFO" | "WARN" | "ERROR" | "DEBUG">("ALL");
   const [search, setSearch] = useState("");
   const [copied, setCopied] = useState(false);
+  const [alertStatus, setAlertStatus] = useState("");
+  const [alertBusy, setAlertBusy] = useState(false);
   const lastIDRef = useRef(0);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
@@ -871,6 +873,19 @@ function LiveLogsSection() {
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // ignore clipboard errors
+    }
+  }
+
+  async function sendTestAlert() {
+    setAlertBusy(true);
+    setAlertStatus("");
+    try {
+      const res = await api.serverTestAlert();
+      setAlertStatus(`Тестовый алерт отправлен от 777000 (${res.recipients} получ.)`);
+    } catch (err) {
+      setAlertStatus("Ошибка: " + errorMessage(err));
+    } finally {
+      setAlertBusy(false);
     }
   }
 
@@ -941,6 +956,9 @@ function LiveLogsSection() {
         <button className="btn" type="button" onClick={() => void copyLogs()}>
           {copied ? "Скопировано" : "Копировать"}
         </button>
+        <button className="btn primary" type="button" onClick={() => void sendTestAlert()} disabled={alertBusy}>
+          {alertBusy ? "Отправка..." : "Тест-алерт в TG (777000)"}
+        </button>
         <button
           className="btn"
           type="button"
@@ -952,6 +970,11 @@ function LiveLogsSection() {
         </button>
       </div>
 
+      {alertStatus && (
+        <div style={{ marginBottom: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(208, 188, 255, 0.12)", color: "#eaddff", fontSize: 13, fontWeight: 600 }}>
+          {alertStatus}
+        </div>
+      )}
       {errMsg && <Alert>{errMsg}</Alert>}
 
       <div

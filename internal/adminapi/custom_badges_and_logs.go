@@ -22,6 +22,12 @@ type CustomBadgeRegistrar interface {
 	RegisterCustomBadgeVerifier(ctx context.Context, docID int64, name, company, defaultDesc string) (int64, error)
 }
 
+// AdminAlertsDispatcher delivers operational alerts from 777000 to configured admins.
+type AdminAlertsDispatcher interface {
+	NotifySpamBlock(userID int64, active bool, level int, permanent bool, hours int, actor, reason string)
+	SendTestAlert(ctx context.Context) (int, error)
+}
+
 type uploadBadgeRequest struct {
 	Name               string `json:"name"`
 	CompanyName        string `json:"company_name"`
@@ -100,5 +106,21 @@ func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request) {
 		"online":  true,
 		"last_id": lastID,
 		"entries": entries,
+	})
+}
+
+func (s *Server) handleSendTestAlert(w http.ResponseWriter, r *http.Request) {
+	if s.adminAlerts == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "admin alerts service is not configured"})
+		return
+	}
+	count, err := s.adminAlerts.SendTestAlert(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":     "sent",
+		"recipients": count,
 	})
 }

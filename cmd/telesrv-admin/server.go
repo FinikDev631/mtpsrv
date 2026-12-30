@@ -310,6 +310,7 @@ func (s *server) routes() http.Handler {
 	mux.Handle("POST /api/actions/update-server-env", s.serverSecretsWrite(s.handleUpdateServerEnvAPI))
 	mux.Handle("GET /api/server/status", s.serverManage(s.handleServerStatusAPI))
 	mux.Handle("GET /api/server/logs", s.serverRead(s.handleServerLogsAPI))
+	mux.Handle("POST /api/server/test-alert", s.serverManage(s.handleSendTestAlertAPI))
 
 	// Configuration Center (see docs/configuration-center.md). Reads accept
 	// server.read OR server.manage; edits need server.manage; secret writes need
