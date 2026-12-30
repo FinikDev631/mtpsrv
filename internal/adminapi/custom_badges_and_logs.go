@@ -1,0 +1,104 @@
+package adminapi
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"telesrv/internal/domain"
+	"telesrv/internal/logbuf"
+)
+
+// CustomBadgeUploader stores an uploaded .svg or .tgs verification badge.
+type CustomBadgeUploader interface {
+	UploadCustomBadge(ctx context.Context, name, fileName string, raw []byte, textColor bool) (domain.Document, error)
+}
+
+// CustomBadgeRegistrar provisions an icon + auto-verifier bot for an uploaded badge.
+type CustomBadgeRegistrar interface {
+	RegisterCustomBadgeVerifier(ctx context.Context, docID int64, name, company, defaultDesc string) (int64, error)
+}
+
+type uploadBadgeRequest struct {
+	Name               string `json:"name"`
+	CompanyName        string `json:"company_name"`
+	DefaultDescription string `json:"default_description"`
+	TextColor          *bool  `json:"text_color"`
+	FileName           string `json:"file_name"`
+	FileBase64         string `json:"file_base64"`
+}
+
+func (s *Server) handleUploadCustomBadge(w http.ResponseWriter, r *http.Request) {
+	if s.badgeUploader == nil || s.badgeRegistrar == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "custom badge uploader is not configured"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	var req uploadBadgeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "badge name is required"})
+		return
+	}
+	rawStr := strings.TrimSpace(req.FileBase64)
+	if idx := strings.Index(rawStr, ","); idx >= 0 && strings.HasPrefix(rawStr, "data:") {
+		rawStr = rawStr[idx+1:]
+	}
+	rawBytes, err := base64.StdEncoding.DecodeString(rawStr)
+	if err != nil || len(rawBytes) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid base64 file payload"})
+		return
+	}
+	textColor := true
+	if req.TextColor != nil {
+		textColor = *req.TextColor
+	}
+
+	doc, err := s.badgeUploader.UploadCustomBadge(r.Context(), req.Name, req.FileName, rawBytes, textColor)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	company := strings.TrimSpace(req.CompanyName)
+	if company == "" {
+		company = req.Name
+	}
+	desc := strings.TrimSpace(req.DefaultDescription)
+	if desc == "" {
+		desc = "Верифицировано организацией «" + company + "»."
+	}
+	botID, err := s.badgeRegistrar.RegisterCustomBadgeVerifier(r.Context(), doc.ID, req.Name, company, desc)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":              "completed",
+		"document_id":         strconv.FormatInt(doc.ID, 10),
+		"bot_id":              strconv.FormatInt(botID, 10),
+		"name":                req.Name,
+		"company_name":        company,
+		"default_description": desc,
+		"text_color":          textColor,
+		"size":                doc.Size,
+	})
+}
+
+func (s *Server) handleServerLogs(w http.ResponseWriter, r *http.Request) {
+	since, _ := strconv.ParseInt(strings.TrimSpace(r.URL.Query().Get("since")), 10, 64)
+	limit, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit")))
+	entries, lastID := logbuf.Default.Entries(since, limit)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"online":  true,
+		"last_id": lastID,
+		"entries": entries,
+	})
+}

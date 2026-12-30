@@ -133,6 +133,84 @@ func (s *Service) EnsureSchema(ctx context.Context) error {
 	return nil
 }
 
+// RegisterCustomBadgeVerifier inserts a newly uploaded verification icon and
+// auto-provisions a dedicated enabled verifier bot for it so admins can grant
+// custom uploaded badges in 1 click without manual bot binding.
+func (s *Service) RegisterCustomBadgeVerifier(ctx context.Context, docID int64, name, company, defaultDesc string) (int64, error) {
+	if s == nil || s.pool == nil {
+		return 0, errors.New("database is not configured")
+	}
+	if docID <= 0 {
+		return 0, errors.New("invalid document_id")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "Custom Badge"
+	}
+	company = strings.TrimSpace(company)
+	if company == "" {
+		company = name
+	}
+	defaultDesc = strings.TrimSpace(defaultDesc)
+	if defaultDesc == "" {
+		defaultDesc = fmt.Sprintf("Верифицировано организацией «%s».", company)
+	}
+
+	var maxBotID int64
+	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(MAX(id), 1250000100) FROM users WHERE id BETWEEN 1250000100 AND 1250099999`).Scan(&maxBotID); err != nil {
+		return 0, fmt.Errorf("allocate verifier bot id: %w", err)
+	}
+	botID := maxBotID + 1
+	accessHash := int64(7111000000000000000) + botID
+	username := fmt.Sprintf("badge_%d_bot", botID%1000000)
+	token := fmt.Sprintf("mtpsrv_custom_badge_verifier_%d", botID)
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO users (id, access_hash, first_name, last_name, username, phone, is_bot, verified, created_at, updated_at)
+		VALUES ($1, $2, $3, '', $4, '', true, true, NOW(), NOW())
+		ON CONFLICT (id) DO NOTHING`,
+		botID, accessHash, company+" Verification", username); err != nil {
+		return 0, fmt.Errorf("create verifier bot user: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO bots (bot_user_id, owner_user_id, token_secret, description, created_at, updated_at)
+		VALUES ($1, 777000, $2, $3, NOW(), NOW())
+		ON CONFLICT (bot_user_id) DO NOTHING`,
+		botID, token, "Custom badge verifier: "+name); err != nil {
+		return 0, fmt.Errorf("create verifier bot record: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO verification_icons (document_id, owner_bot_id, name, active, created_at, updated_at)
+		VALUES ($1, 0, $2, true, NOW(), NOW())
+		ON CONFLICT (document_id) DO UPDATE SET name = EXCLUDED.name, active = true, updated_at = NOW()`,
+		docID, name); err != nil {
+		return 0, fmt.Errorf("register verification icon: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO bot_verifier_settings (bot_id, icon_document_id, company_name, default_description, can_modify_custom_description, enabled, granted_by, grant_reason, created_at, updated_at, version)
+		VALUES ($1, $2, $3, $4, true, true, 'admin', 'custom uploaded badge', NOW(), NOW(), 1)
+		ON CONFLICT (bot_id) DO UPDATE SET
+			icon_document_id = EXCLUDED.icon_document_id,
+			company_name = EXCLUDED.company_name,
+			default_description = EXCLUDED.default_description,
+			enabled = true,
+			can_modify_custom_description = true,
+			updated_at = NOW()`,
+		botID, docID, company, defaultDesc); err != nil {
+		return 0, fmt.Errorf("register bot verifier settings: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return botID, nil
+}
+
 // Get returns the stored SpamBlock state for userID. Expired temporary blocks
 // are returned with Active=false.
 func (s *Service) Get(ctx context.Context, userID int64) (SpamBlock, bool, error) {

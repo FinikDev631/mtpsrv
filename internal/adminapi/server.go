@@ -43,6 +43,9 @@ type Config struct {
 	Payments PaymentAdmin
 	// SpamBlock is optional: when set, Telegram-style spamblock routes mount.
 	SpamBlock SpamBlockAdmin
+	// BadgeUploader & BadgeRegistrar enable uploading custom .svg/.tgs badges.
+	BadgeUploader  CustomBadgeUploader
+	BadgeRegistrar CustomBadgeRegistrar
 }
 
 // PaymentAdmin is the payment-provider surface exposed to the admin panel. It is
@@ -227,7 +230,12 @@ func Start(ctx context.Context, cfg Config, svc Service, log *zap.Logger) (*http
 	if log == nil {
 		log = zap.NewNop()
 	}
-	server := &Server{token: cfg.Token, scoped: cfg.ScopedTokens, svc: svc, payments: cfg.Payments, spamBlock: cfg.SpamBlock, log: log}
+	server := &Server{
+		token: cfg.Token, scoped: cfg.ScopedTokens, svc: svc,
+		payments: cfg.Payments, spamBlock: cfg.SpamBlock,
+		badgeUploader: cfg.BadgeUploader, badgeRegistrar: cfg.BadgeRegistrar,
+		log: log,
+	}
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           server.routes(),
@@ -252,9 +260,11 @@ type Server struct {
 	token     string
 	scoped    []ScopedToken
 	svc       Service
-	payments  PaymentAdmin
-	spamBlock SpamBlockAdmin
-	log       *zap.Logger
+	payments       PaymentAdmin
+	spamBlock      SpamBlockAdmin
+	badgeUploader  CustomBadgeUploader
+	badgeRegistrar CustomBadgeRegistrar
+	log            *zap.Logger
 }
 
 func (s *Server) routes() http.Handler {
@@ -266,6 +276,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/accounts/spamblock/list", s.authenticated(s.handleListSpamBlocks))
 	mux.HandleFunc("GET /v1/accounts/{id}/spamblock", s.authenticated(s.handleGetSpamBlock))
 	mux.HandleFunc("POST /v1/accounts/spamblock/set", s.authenticated(s.handleSetSpamBlock))
+	mux.HandleFunc("POST /v1/bot-verification/upload-badge", s.authorized(PermissionBotVerificationManage, s.handleUploadCustomBadge))
+	mux.HandleFunc("GET /v1/server/logs", s.authenticated(s.handleServerLogs))
 	mux.HandleFunc("POST /v1/accounts/delete", s.authenticated(s.handleDeleteAccount))
 	mux.HandleFunc("POST /v1/accounts/grant-premium", s.authorized(PermissionPremiumManage, s.handleGrantPremium))
 	mux.HandleFunc("POST /v1/accounts/refund-premium", s.authorized(PermissionPremiumManage, s.handleRefundPremium))

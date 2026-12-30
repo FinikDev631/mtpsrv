@@ -13,7 +13,7 @@ import { withBase } from "../lib/base";
 // Server Settings: a single settings screen (owpengram layout) — a section
 // list on the left plus a search across every .env field, one section on the
 // right. Deep-linkable with ?tab or &focus.
-type SettingsSection = "status" | "identity" | "messages" | "features" | "secrets" | "history" | `env:${string}`;
+type SettingsSection = "status" | "logs" | "identity" | "messages" | "features" | "secrets" | "history" | `env:${string}`;
 
 export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
   const { t } = useI18n();
@@ -79,7 +79,7 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
   const deepFeature = search?.get("feature");
   useEffect(() => {
     if (deepFeature) setSection("features");
-    else if (deepSection === "features" || deepSection === "secrets" || deepSection === "history") {
+    else if (deepSection === "logs" || deepSection === "features" || deepSection === "secrets" || deepSection === "history") {
       setSection(deepSection);
     }
   }, [deepSection, deepFeature]);
@@ -131,6 +131,7 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
           {!q && (
             <>
               {canManage && <SettingsNavItem label={t("serverSettings.statusLabel")} active={section === "status"} onClick={() => setSection("status")} />}
+              <SettingsNavItem label="Живые логи mtpsrv" active={section === "logs"} onClick={() => setSection("logs")} />
               {canManage && <SettingsNavItem label={t("serverSettings.identityTitle")} active={section === "identity"} onClick={() => setSection("identity")} />}
               {canManage && <SettingsNavItem label={t("nav.loginMessages")} active={section === "messages"} onClick={() => setSection("messages")} />}
               <div className="settings-nav-label">{t("config.navLabel")}</div>
@@ -162,6 +163,8 @@ export function ServerSettingsPage({ search }: { search?: URLSearchParams }) {
             )
           ) : section === "status" ? (
             <ServicesTab />
+          ) : section === "logs" ? (
+            <LiveLogsSection />
           ) : section === "identity" ? (
             <IdentitySection />
           ) : section === "messages" ? (
@@ -791,6 +794,194 @@ function ServicesTab() {
           {t("serverSettings.dockerUnavailable", { reason: status.docker?.error || "docker not reachable" })}
         </p>
       )}
+    </section>
+  );
+}
+
+// --- Live Server Logs (mtpsrv in-process ring buffer) -----------------
+
+type LogEntryRow = { id: number; time: string; level: string; text: string };
+
+function LiveLogsSection() {
+  const [entries, setEntries] = useState<LogEntryRow[]>([]);
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [errMsg, setErrMsg] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [levelFilter, setLevelFilter] = useState<"ALL" | "INFO" | "WARN" | "ERROR" | "DEBUG">("ALL");
+  const [search, setSearch] = useState("");
+  const [copied, setCopied] = useState(false);
+  const lastIDRef = useRef(0);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  const poll = useCallback(async (reset = false) => {
+    try {
+      const since = reset ? 0 : lastIDRef.current;
+      const res = await api.serverLogs(since, 500);
+      setOnline(res.online);
+      setErrMsg(res.error ?? "");
+      if (reset) {
+        setEntries(res.entries ?? []);
+      } else if (res.entries && res.entries.length > 0) {
+        setEntries((prev) => {
+          const merged = [...prev, ...res.entries];
+          return merged.length > 1200 ? merged.slice(merged.length - 1200) : merged;
+        });
+      }
+      if (res.last_id > lastIDRef.current || reset) {
+        lastIDRef.current = res.last_id;
+      }
+    } catch (err) {
+      setOnline(false);
+      setErrMsg(errorMessage(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void poll(true);
+  }, [poll]);
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => {
+      void poll(false);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [paused, poll]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return entries.filter((item) => {
+      if (levelFilter !== "ALL" && item.level !== levelFilter) return false;
+      if (q && !item.text.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [entries, levelFilter, search]);
+
+  useEffect(() => {
+    if (!autoScroll || !boxRef.current) return;
+    boxRef.current.scrollTop = boxRef.current.scrollHeight;
+  }, [filtered, autoScroll]);
+
+  async function copyLogs() {
+    const txt = filtered.map((e) => e.text).join("\n");
+    try {
+      await navigator.clipboard.writeText(txt);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  function levelColor(level: string): string {
+    switch (level) {
+      case "ERROR":
+        return "#ff8a9b";
+      case "WARN":
+        return "#ffd080";
+      case "DEBUG":
+        return "#9a92b4";
+      default:
+        return "#d0bcff";
+    }
+  }
+
+  return (
+    <section className="section-block">
+      <SectionHead
+        title="Живые логи mtpsrv"
+        text="Потоковый журнал основного MTProto-сервера в реальном времени прямо в браузере (последние 1 200 строк)."
+      />
+
+      <div className="toolbar" style={{ flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 12px",
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 700,
+            background: online ? "rgba(46, 132, 86, 0.25)" : "rgba(180, 56, 74, 0.25)",
+            color: online ? "#8af0b6" : "#ff9aa8"
+          }}
+        >
+          {online === null ? "Подключение..." : online ? "mtpsrv ОНЛАЙН" : "mtpsrv ОФЛАЙН"}
+        </span>
+
+        {(["ALL", "INFO", "WARN", "ERROR", "DEBUG"] as const).map((lvl) => (
+          <button
+            key={lvl}
+            type="button"
+            className={`btn ${levelFilter === lvl ? "primary" : ""}`}
+            onClick={() => setLevelFilter(lvl)}
+          >
+            {lvl === "ALL" ? "Все" : lvl}
+          </button>
+        ))}
+
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Фильтр по тексту..."
+          style={{ minWidth: 200, flex: "1 1 200px" }}
+        />
+
+        <button className="btn" type="button" onClick={() => setPaused((p) => !p)}>
+          {paused ? "Продолжить" : "Пауза"}
+        </button>
+        <button className="btn" type="button" onClick={() => setAutoScroll((a) => !a)}>
+          {autoScroll ? "Автоскролл: ВКЛ" : "Автоскролл: ВЫКЛ"}
+        </button>
+        <button className="btn icon-text" type="button" onClick={() => void poll(true)}>
+          <RefreshCw size={14} /> Обновить
+        </button>
+        <button className="btn" type="button" onClick={() => void copyLogs()}>
+          {copied ? "Скопировано" : "Копировать"}
+        </button>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            setEntries([]);
+          }}
+        >
+          Очистить экран
+        </button>
+      </div>
+
+      {errMsg && <Alert>{errMsg}</Alert>}
+
+      <div
+        ref={boxRef}
+        style={{
+          background: "#12101a",
+          border: "1px solid rgba(208, 188, 255, 0.22)",
+          borderRadius: 16,
+          padding: 14,
+          height: 520,
+          overflowY: "auto",
+          fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace",
+          fontSize: 12.5,
+          lineHeight: 1.55
+        }}
+      >
+        {filtered.length === 0 ? (
+          <div style={{ color: "#9a92b4" }}>
+            {online === false ? "Сервер mtpsrv сейчас не запущен." : "Логи пока пустые или скрыты фильтром."}
+          </div>
+        ) : (
+          filtered.map((item) => (
+            <div key={item.id} style={{ display: "flex", gap: 10, padding: "2px 0", borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
+              <span style={{ color: "#7f7799", flexShrink: 0 }}>{item.time}</span>
+              <span style={{ color: levelColor(item.level), fontWeight: 700, width: 48, flexShrink: 0 }}>{item.level}</span>
+              <span style={{ color: "#ebe4ff", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{item.text}</span>
+            </div>
+          ))
+        )}
+      </div>
     </section>
   );
 }

@@ -207,18 +207,102 @@ function QuickTransparentBadgesCard({
   const [statusMsg, setStatusMsg] = useState("");
   const [errMsg, setErrMsg] = useState("");
 
-  const activeBadge = BUILTIN_TRANSPARENT_BADGES.find((b) => b.key === selectedKey) ?? BUILTIN_TRANSPARENT_BADGES[0];
+  // Custom badge uploader (.svg / .tgs)
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [upName, setUpName] = useState("");
+  const [upCompany, setUpCompany] = useState("");
+  const [upDesc, setUpDesc] = useState("");
+  const [upAdaptive, setUpAdaptive] = useState(true);
+  const [upFileName, setUpFileName] = useState("");
+  const [upFileBase64, setUpFileBase64] = useState("");
+  const [upSvgPreview, setUpSvgPreview] = useState("");
+  const [upBusy, setUpBusy] = useState(false);
+
+  const customBadges = verifiers
+    .filter((v) => v.Enabled && !BUILTIN_TRANSPARENT_BADGES.some((b) => b.autoBotID === v.BotID))
+    .map((v) => ({
+      key: `custom_${v.BotID}`,
+      name: v.CompanyName || `Метка #${v.BotID}`,
+      docID: v.IconDocumentID,
+      autoBotID: v.BotID,
+      subtitle: "Своя загруженная метка · авто-верификатор",
+      company: v.CompanyName || "Custom",
+      defaultDesc: v.DefaultDescription || `Верифицировано организацией «${v.CompanyName || "Custom"}».`,
+      color: "#d0bcff",
+      shape: "custom" as const
+    }));
+
+  const allBadges = [...BUILTIN_TRANSPARENT_BADGES, ...customBadges];
+  const activeBadge = allBadges.find((b) => b.key === selectedKey) ?? allBadges[0];
   // Automatically resolve the verifier bot for the chosen badge (no manual dropdown needed).
   const autoVerifier = verifiers.find((v) => v.IconDocumentID === activeBadge.docID && v.Enabled)
     ?? verifiers.find((v) => v.BotID === activeBadge.autoBotID);
   const resolvedVerifierBotID = autoVerifier?.BotID || activeBadge.autoBotID;
 
   function selectBadge(key: string) {
-    const found = BUILTIN_TRANSPARENT_BADGES.find((b) => b.key === key);
+    const found = allBadges.find((b) => b.key === key);
     if (!found) return;
     setSelectedKey(found.key);
     setDescription(found.defaultDesc);
     setErrMsg("");
+  }
+
+  function handleBadgeFile(file: File | null) {
+    if (!file) return;
+    setUpFileName(file.name);
+    if (!upName.trim()) {
+      setUpName(file.name.replace(/\.(svg|tgs)$/i, ""));
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = typeof reader.result === "string" ? reader.result : "";
+      setUpFileBase64(res);
+      if (file.name.toLowerCase().endsWith(".svg")) {
+        file.text().then((txt) => setUpSvgPreview(txt)).catch(() => setUpSvgPreview(""));
+      } else {
+        setUpSvgPreview("");
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function uploadCustomBadge() {
+    if (!upName.trim()) {
+      setErrMsg("Укажите название новой метки");
+      return;
+    }
+    if (!upFileBase64) {
+      setErrMsg("Выберите файл .svg или .tgs");
+      return;
+    }
+    setUpBusy(true);
+    setErrMsg("");
+    setStatusMsg("");
+    try {
+      const res = await api.uploadVerificationBadge({
+        name: upName.trim(),
+        company_name: upCompany.trim() || upName.trim(),
+        default_description: upDesc.trim() || `Верифицировано организацией «${upCompany.trim() || upName.trim()}».`,
+        text_color: upAdaptive,
+        file_name: upFileName || `${upName.trim()}.svg`,
+        file_base64: upFileBase64
+      });
+      await onChanged();
+      setSelectedKey(`custom_${res.bot_id}`);
+      setDescription(res.default_description);
+      setStatusMsg(`Загружена метка «${res.name}» и создан авто-верификатор — можно сразу выдавать!`);
+      setUploadOpen(false);
+      setUpName("");
+      setUpCompany("");
+      setUpDesc("");
+      setUpFileName("");
+      setUpFileBase64("");
+      setUpSvgPreview("");
+    } catch (err) {
+      setErrMsg(errorMessage(err));
+    } finally {
+      setUpBusy(false);
+    }
   }
 
   async function grantMark() {
@@ -251,15 +335,66 @@ function QuickTransparentBadgesCard({
 
   return (
     <section className="mtpsrv-quick-card">
-      <div>
-        <strong>Прозрачные метки Major / Hold (авто-верификатор · 1 клик)</strong>
-        <div className="entity-subtitle">
-          Бот-верификатор для каждой метки выбирается автоматически — просто выберите Major или Hold, укажите ID цели и нажмите «Выдать метку».
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <strong>Прозрачные метки Major / Hold и свои значки (1 клик)</strong>
+          <div className="entity-subtitle">
+            Бот-верификатор выбирается автоматически — выберите метку, укажите ID цели и нажмите «Выдать». Можно загружать свои .svg и .tgs прямо отсюда.
+          </div>
         </div>
+        <button className="btn icon-text" type="button" onClick={() => setUploadOpen((v) => !v)}>
+          <Plus size={15} /> {uploadOpen ? "Скрыть загрузчик" : "Загрузить свою метку (.svg / .tgs)"}
+        </button>
       </div>
 
+      {uploadOpen && (
+        <div style={{ padding: 14, borderRadius: 16, background: "rgba(208, 188, 255, 0.06)", border: "1px solid rgba(208, 188, 255, 0.22)", display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <label className="field-inline" style={{ flex: "1 1 180px" }}>
+              <span>Файл (.svg или .tgs)</span>
+              <input
+                type="file"
+                accept=".svg,.tgs"
+                disabled={upBusy}
+                onChange={(e) => handleBadgeFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <label className="field-inline" style={{ flex: "1 1 160px" }}>
+              <span>Название метки</span>
+              <input value={upName} onChange={(e) => setUpName(e.target.value)} placeholder="например VIP" disabled={upBusy} />
+            </label>
+            <label className="field-inline" style={{ flex: "1 1 160px" }}>
+              <span>Организация</span>
+              <input value={upCompany} onChange={(e) => setUpCompany(e.target.value)} placeholder="например MyProject" disabled={upBusy} />
+            </label>
+            <label className="field-inline" style={{ flex: "2 1 240px" }}>
+              <span>Подпись в профиле</span>
+              <input value={upDesc} onChange={(e) => setUpDesc(e.target.value)} placeholder="Верифицировано организацией «...»." disabled={upBusy} />
+            </label>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
+              <input type="checkbox" checked={upAdaptive} onChange={(e) => setUpAdaptive(e.target.checked)} disabled={upBusy} />
+              <span>Адаптивная (<code>text_color: true</code>) — синяя в чатах, прозрачная под NFT-профиль</span>
+            </label>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+              {upSvgPreview && (
+                <span
+                  title="Превью SVG"
+                  style={{ width: 30, height: 30, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#1e222e", borderRadius: 8, padding: 3 }}
+                  dangerouslySetInnerHTML={{ __html: upSvgPreview }}
+                />
+              )}
+              <button className="btn primary icon-text" type="button" onClick={() => void uploadCustomBadge()} disabled={upBusy}>
+                {upBusy ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} Создать метку и авто-бота
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mtpsrv-badge-grid">
-        {BUILTIN_TRANSPARENT_BADGES.map((badge) => (
+        {allBadges.map((badge) => (
           <button
             key={badge.key}
             type="button"
@@ -267,12 +402,15 @@ function QuickTransparentBadgesCard({
             onClick={() => selectBadge(badge.key)}
           >
             <span className="mtpsrv-badge-icon">
-              <TransparentBadgePreview color={badge.color} shape={badge.shape} />
+              {badge.shape === "custom" ? (
+                <BadgeCheck size={24} color={badge.color} />
+              ) : (
+                <TransparentBadgePreview color={badge.color} shape={badge.shape} />
+              )}
             </span>
             <span>
               <strong style={{ display: "block" }}>{badge.name}</strong>
               <small className="entity-subtitle" style={{ display: "block" }}>{badge.subtitle}</small>
-              <small className="mono entity-subtitle">авто-бот #{badge.autoBotID}</small>
             </span>
           </button>
         ))}

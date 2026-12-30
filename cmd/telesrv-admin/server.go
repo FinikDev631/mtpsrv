@@ -288,6 +288,7 @@ func (s *server) routes() http.Handler {
 	mux.Handle("POST /api/actions/set-verification-icon-active", s.botVerificationManage(s.handleSetVerificationIconActiveAPI))
 	mux.Handle("POST /api/actions/revoke-custom-verification", s.botVerificationManage(s.handleRevokeCustomVerificationAPI))
 	mux.Handle("POST /api/actions/grant-custom-verification", s.botVerificationManage(s.handleGrantCustomVerificationAPI))
+	mux.Handle("POST /api/actions/upload-verification-badge", s.botVerificationManage(s.handleUploadVerificationBadgeAPI))
 
 	// Server Settings. One right for the whole surface (see
 	// permissionServerManage in security.go), and -- unlike the sections above
@@ -308,6 +309,7 @@ func (s *server) routes() http.Handler {
 	mux.Handle("GET /api/server/env", s.serverSecretsWrite(s.handleServerEnvAPI))
 	mux.Handle("POST /api/actions/update-server-env", s.serverSecretsWrite(s.handleUpdateServerEnvAPI))
 	mux.Handle("GET /api/server/status", s.serverManage(s.handleServerStatusAPI))
+	mux.Handle("GET /api/server/logs", s.serverRead(s.handleServerLogsAPI))
 
 	// Configuration Center (see docs/configuration-center.md). Reads accept
 	// server.read OR server.manage; edits need server.manage; secret writes need

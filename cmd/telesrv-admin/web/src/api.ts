@@ -279,6 +279,24 @@ export const api = {
     request<CommandResult>("/api/actions/grant-bot-verifier", { method: "POST", body: JSON.stringify(payload) }),
   grantCustomVerification: (payload: Record<string, unknown>) =>
     request<CommandResult>("/api/actions/grant-custom-verification", { method: "POST", body: JSON.stringify(payload) }),
+  uploadVerificationBadge: (payload: {
+    name: string;
+    company_name: string;
+    default_description: string;
+    text_color: boolean;
+    file_name: string;
+    file_base64: string;
+  }) =>
+    request<{
+      status: string;
+      document_id: string;
+      bot_id: string;
+      name: string;
+      company_name: string;
+      default_description: string;
+      text_color: boolean;
+      size: number;
+    }>("/api/actions/upload-verification-badge", { method: "POST", body: JSON.stringify(payload) }),
   spamBlocks: (limit = 100) =>
     request<{ rows: Array<{ user_id: number; username?: string; first_name?: string; last_name?: string; phone?: string; active: boolean; level: number; permanent: boolean; until_at?: string; reason: string; actor: string; created_at: string; updated_at: string }> }>(`/api/spamblocks?limit=${limit}`),
   accountSpamBlock: (userID: number) =>
@@ -370,6 +388,13 @@ export const api = {
   serverIdentity: () => request<ServerIdentity>("/api/server/identity"),
   serverEnv: () => request<EnvGroup[]>("/api/server/env"),
   serverStatus: () => request<ServerStatus>("/api/server/status"),
+  serverLogs: (since = 0, limit = 400) =>
+    request<{
+      online: boolean;
+      last_id: number;
+      entries: Array<{ id: number; time: string; level: string; text: string }>;
+      error?: string;
+    }>(`/api/server/logs?since=${since}&limit=${limit}`),
   // Configuration Center. Writes go through the generic action() below so they
   // use the same reason + dry_run + confirm flow as every other audited command.
   serverConfig: () => request<ConfigResponse>("/api/server/config"),

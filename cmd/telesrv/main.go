@@ -89,6 +89,7 @@ import (
 	"telesrv/internal/geoip"
 	"telesrv/internal/giftclaim"
 	"telesrv/internal/identity"
+	"telesrv/internal/logbuf"
 	"telesrv/internal/mtprotoedge"
 	obsmetrics "telesrv/internal/observability/metrics"
 	"telesrv/internal/officialgifts"
@@ -250,7 +251,8 @@ func newLogger() (*zap.Logger, zap.AtomicLevel, error) {
 	// An atomic level lets a Hot configuration change (TELESRV_LOG_LEVEL) take
 	// effect without a restart (see configreload.go).
 	atomic := zap.NewAtomicLevelAt(level)
-	core := zapcore.NewCore(zapcore.NewConsoleEncoder(zap.NewDevelopmentEncoderConfig()), ws, atomic)
+	multiWS := zapcore.NewMultiWriteSyncer(ws, logbuf.Default)
+	core := zapcore.NewCore(zapcore.NewConsoleEncoder(zap.NewDevelopmentEncoderConfig()), multiWS, atomic)
 	return zap.New(core,
 		zap.AddCaller(),
 		zap.AddStacktrace(zapcore.ErrorLevel),
@@ -2930,9 +2932,11 @@ func run(logger *zap.Logger, level zap.AtomicLevel, opts runOptions) error {
 	if _, err := adminapi.Start(ctx, adminapi.Config{
 		Addr:         cfg.AdminAPIAddr,
 		Token:        cfg.AdminAPIToken,
-		ScopedTokens: adminScopedTokens,
-		Payments:     paymentProviderService,
-		SpamBlock:    spamBlockService,
+		ScopedTokens:   adminScopedTokens,
+		Payments:       paymentProviderService,
+		SpamBlock:      spamBlockService,
+		BadgeUploader:  filesService,
+		BadgeRegistrar: spamBlockService,
 	}, adminService, logger.Named("adminapi")); err != nil {
 		return fmt.Errorf("start admin api: %w", err)
 	}
