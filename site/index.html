@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mtpsrv — Self-hosted Telegram MTProto Server</title>
+  <meta name="description" content="Open-source self-hosted Telegram-compatible MTProto server (Go, TL Layer 237) with MD3 Purple Admin Panel, native Rust control center, Star Gifts & NFT, adaptive Major/Hold badges, and 190+ Bot API methods." />
+  <link rel="icon" type="image/svg+xml" href="./assets/mtpsrv-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <img src="./assets/mtpsrv-logo.svg" alt="mtpsrv" width="38" height="38" />
+        <span class="brand-text">
+          <strong>mtpsrv</strong>
+          <small>MTProto · TL 237</small>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#features" data-i18n="nav.features">Возможности</a>
+        <a href="#badges" data-i18n="nav.badges">Метки Major & Hold</a>
+        <a href="#stack" data-i18n="nav.stack">Архитектура</a>
+        <a href="#quickstart" data-i18n="nav.quickstart">Быстрый старт</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="langToggle" class="btn btn-tonal btn-sm" type="button" aria-label="Switch language">EN</button>
+        <a class="btn btn-filled btn-sm" href="https://github.com/FinikDev631/mtpsrv" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.42.36.79 1.07.79 2.16v3.2c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="chip chip-primary">GO 1.26 · TL LAYER 237</span>
+            <span class="chip chip-ok">OPEN SOURCE · MIT</span>
+          </div>
+          <h1 data-i18n="hero.title">Свой MTProto-сервер с MD3 админкой и пультом на Rust</h1>
+          <p class="hero-lead" data-i18n="hero.lead">
+            Self-hosted Telegram-совместимый сервер для локальной разработки и приватных сетей:
+            полные Star Gifts и NFT, адаптивные метки Major & Hold, 3-уровневый спам-блок, рейтинг,
+            улучшенный BotFather и 190+ методов Bot API.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-filled" href="https://github.com/FinikDev631/mtpsrv" target="_blank" rel="noopener" data-i18n="hero.ctaGitHub">
+              Открыть на GitHub
+            </a>
+            <a class="btn btn-outlined" href="#quickstart" data-i18n="hero.ctaStart">
+              Собрать за 2 минуты
+            </a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-item">
+              <strong>TL 237</strong>
+              <span data-i18n="stats.tl">Слой MTProto</span>
+            </div>
+            <div class="stat-item">
+              <strong>190+</strong>
+              <span data-i18n="stats.botapi">Методов Bot API</span>
+            </div>
+            <div class="stat-item">
+              <strong>0 MB</strong>
+              <span data-i18n="stats.webview">WebView в пульте</span>
+            </div>
+            <div class="stat-item">
+              <strong>Auto PW</strong>
+              <span data-i18n="stats.autopw">Крипто-пароль</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Control Center Mockup -->
+        <div class="console-card">
+          <div class="console-head">
+            <span class="dot dot-ok"></span>
+            <strong>mtpsrv Control Center</strong>
+            <span class="console-badge">MD3 Purple · Rust</span>
+          </div>
+          <div class="console-tabs" role="tablist">
+            <button class="ctab active" data-ctab="stack" type="button">Services</button>
+            <button class="ctab" data-ctab="admin" type="button">Admin UI</button>
+            <button class="ctab" data-ctab="botapi" type="button">Bot API</button>
+          </div>
+          <div class="console-body" id="consoleBody">
+            <div class="svc-row">
+              <div>
+                <strong>MTProto Core</strong>
+                <small>TCP + WebSocket · DC 2</small>
+              </div>
+              <code>:2398</code>
+              <span class="status-pill ok">ONLINE</span>
+            </div>
+            <div class="svc-row">
+              <div>
+                <strong>MD3 Purple Admin</strong>
+                <small>Auto-generated 20-char password</small>
+              </div>
+              <code>:2600</code>
+              <span class="status-pill purple">AUTO-PW</span>
+            </div>
+            <div class="svc-row">
+              <div>
+                <strong>Local Bot API Gateway</strong>
+                <small>aiogram · telethon · grammY</small>
+              </div>
+              <code>:8081</code>
+              <span class="status-pill ok">190+ API</span>
+            </div>
+            <div class="svc-row">
+              <div>
+                <strong>Major & Hold Verifiers</strong>
+                <small>Embedded adaptive .tgs masks</small>
+              </div>
+              <code>text_color</code>
+              <span class="status-pill blue">ADAPTIVE</span>
+            </div>
+            <div class="svc-row">
+              <div>
+                <strong>@SpamBot + Account Rating</strong>
+                <small>3 PEER_FLOOD tiers · Telegram scale</small>
+              </div>
+              <code>L-10..100</code>
+              <span class="status-pill rose">ACTIVE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENTO FEATURES -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="features.eyebrow">ВОЗМОЖНОСТИ</span>
+          <h2 data-i18n="features.title">Полный стек из коробки — без костылей и ручного SQL</h2>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <span class="tag tag-purple">ADMIN UI</span>
+            <h3 data-i18n="f1.t">MD3 Purple админ-панель</h3>
+            <p data-i18n="f1.d">Двухуровневая навигация, быстрый поиск по Ctrl+K, Bento-дашборд, модалка быстрой выдачи, превью изменений БД перед подтверждением и автоматическая генерация случайного пароля при первом запуске.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="tag tag-violet">RUST DESKTOP</span>
+            <h3 data-i18n="f2.t">Нативный пульт на Rust (egui)</h3>
+            <p data-i18n="f2.d">Лёгкое десктопное приложение без WebView и Electron: управление процессами сервера и админки, живые логи с фильтрами, тесты, генератор ключей .env и встроенная база знаний.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="tag tag-blue">STAR GIFTS</span>
+            <h3 data-i18n="f3.t">Официальные подарки и NFT</h3>
+            <p data-i18n="f3.d">Утилита giftfetch для выгрузки каталога из Telegram, массовый импорт пачкой с выделением через Shift+Click / Ctrl+Click, апгрейды в коллекционные NFT, перепродажа, офферы и аукционы.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="tag tag-rose">MODERATION</span>
+            <h3 data-i18n="f4.t">3-уровневый спам-блок и рейтинг</h3>
+            <p data-i18n="f4.d">Встроенный @SpamBot с PEER_FLOOD: 1 уровень (ЛС незнакомцам), 2 уровень (+ публичные группы), 3 уровень (все чаты кроме Избранного и @SpamBot). Шкала рейтинга аккаунта с минусовыми уровнями как в оригинале.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="tag tag-green">BOTS & STARS</span>
+            <h3 data-i18n="f5.t">Улучшенный @BotFather и вывод звёзд</h3>
+            <p data-i18n="f5.d">Выбор языка RU/EN прямо по /start, интерактивное меню /mybots, вывод звёзд с ботов командой /withdraw с подтверждением и исправленная монетизация каналов.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="tag tag-amber">BROADCAST</span>
+            <h3 data-i18n="f6.t">Системные рассылки 777000</h3>
+            <p data-i18n="f6.d">Отправка сообщений от системного аккаунта @mtpsrv с HTML-разметкой, 6 стилями шрифтов, прикреплением картинок и конструктором inline-кнопок со ссылками.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE BADGES PLAYGROUND -->
+    <section id="badges" class="section">
+      <div class="container">
+        <div class="badges-panel">
+          <div class="badges-info">
+            <span class="eyebrow" data-i18n="badges.eyebrow">ВЕРИФИКАЦИЯ</span>
+            <h2 data-i18n="badges.title">Адаптивные метки Major & Hold</h2>
+            <p data-i18n="badges.desc">
+              Обе метки вшиты прямо в бинарник сервера с чисто-белой векторной маской (<code>text_color: true</code>) и
+              автоматическим выбором бота-верификатора. Покликай фоны справа, чтобы увидеть, как они адаптируются под чат и NFT-профиль.
+            </p>
+            <div class="theme-switcher" role="group" aria-label="Profile background switcher">
+              <button class="sw-btn active" data-bg="chat-dark" type="button" data-i18n="bg.dark">Чат (тёмный)</button>
+              <button class="sw-btn" data-bg="chat-light" type="button" data-i18n="bg.light">Чат (светлый)</button>
+              <button class="sw-btn" data-bg="nft-green" type="button">NFT Emerald</button>
+              <button class="sw-btn" data-bg="nft-purple" type="button">NFT Purple</button>
+              <button class="sw-btn" data-bg="nft-gold" type="button">NFT Gold</button>
+            </div>
+          </div>
+
+          <div class="badges-stage bg-chat-dark" id="badgeStage">
+            <div class="profile-mock">
+              <div class="avatar-circle">M</div>
+              <div class="profile-name-row">
+                <svg class="badge-svg" width="28" height="28" viewBox="0 0 512 512" aria-label="Major badge">
+                  <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 470 218 C 470 218 444 192 444 192 C 438 186 434 176 434 168 L 434 133 C 434 117 439 103 424 88 C 409 73 395 78 379 78 L 344 78 C 336 78 326 74 320 68 L 294 42 C 283 31 277 18 256 18 C 235 18 229 31 218 42 L 192 68 C 186 74 176 78 168 78 L 133 78 C 117 78 103 73 88 88 C 73 103 78 117 78 133 L 78 168 C 78 176 74 186 68 192 L 42 218 C 31 229 18 235 18 256 C 18 277 31 283 42 294 L 68 320 C 74 326 78 336 78 344 L 78 379 C 78 395 73 409 88 424 C 103 439 117 434 133 434 L 168 434 C 176 434 186 438 192 444 L 218 470 C 229 481 235 494 256 494 C 277 494 283 481 294 470 L 320 444 C 326 438 336 434 344 434 L 379 434 C 395 434 409 439 424 424 C 439 409 434 395 434 379 L 434 344 C 434 336 438 326 444 320 L 470 294 C 481 283 494 277 494 256 C 494 235 481 229 470 218 Z M 256.0 161.6 C 245.8 161.6 241.5 170.2 241.5 170.2 L 219.8 216.6 C 219.8 216.6 217.4 219.3 213.9 219.4 C 210.7 219.4 208.5 217.4 208.5 217.4 L 178.3 192.6 C 178.3 192.6 167.1 185.2 157.7 191.1 C 146.6 198.3 151.0 209.7 151.0 209.7 L 166.7 306.9 C 166.7 306.9 169.1 320.8 176.3 328.6 C 189.1 342.2 202.2 342.9 202.2 342.9 L 309.8 342.9 C 309.8 342.9 322.9 342.2 335.7 328.6 C 342.9 320.8 345.3 306.9 345.3 306.9 L 361.0 209.7 C 361.0 209.7 365.4 198.3 354.3 191.1 C 344.9 185.2 333.7 192.6 333.7 192.6 L 303.5 217.4 C 303.5 217.4 301.3 219.4 298.1 219.4 C 294.6 219.3 292.2 216.6 292.2 216.6 L 270.5 170.2 C 270.5 170.2 266.2 161.6 256.0 161.6 Z" />
+                </svg>
+                <strong>Major Verified</strong>
+              </div>
+              <span class="profile-sub" id="badgeModeHint">Синий акцент в чатах</span>
+            </div>
+
+            <div class="profile-mock">
+              <div class="avatar-circle avatar-hold">H</div>
+              <div class="profile-name-row">
+                <svg class="badge-svg" width="28" height="28" viewBox="0 0 512 512" aria-label="Hold badge">
+                  <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M 470 218 C 470 218 444 192 444 192 C 438 186 434 176 434 168 L 434 133 C 434 117 439 103 424 88 C 409 73 395 78 379 78 L 344 78 C 336 78 326 74 320 68 L 294 42 C 283 31 277 18 256 18 C 235 18 229 31 218 42 L 192 68 C 186 74 176 78 168 78 L 133 78 C 117 78 103 73 88 88 C 73 103 78 117 78 133 L 78 168 C 78 176 74 186 68 192 L 42 218 C 31 229 18 235 18 256 C 18 277 31 283 42 294 L 68 320 C 74 326 78 336 78 344 L 78 379 C 78 395 73 409 88 424 C 103 439 117 434 133 434 L 168 434 C 176 434 186 438 192 444 L 218 470 C 229 481 235 494 256 494 C 277 494 283 481 294 470 L 320 444 C 326 438 336 434 344 434 L 379 434 C 395 434 409 439 424 424 C 439 409 434 395 434 379 L 434 344 C 434 336 438 326 444 320 L 470 294 C 481 283 494 277 494 256 C 494 235 481 229 470 218 Z M 366 266 C 366 266 332 276 332 276 C 306 283 283 306 276 332 L 266 366 C 264 376 248 376 246 366 L 236 332 C 229 306 206 283 180 276 L 146 266 C 136 264 136 248 146 246 L 180 236 C 206 229 229 206 236 180 L 246 146 C 248 136 264 136 266 146 L 276 180 C 283 206 306 229 332 236 L 366 246 C 376 248 376 264 366 266 Z" />
+                </svg>
+                <strong>Hold Verified</strong>
+              </div>
+              <span class="profile-sub" id="badgeModeHint2">Синий акцент в чатах</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STACK / PORTS -->
+    <section id="stack" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="stack.eyebrow">АРХИТЕКТУРА</span>
+          <h2 data-i18n="stack.title">Автономная работа без внешних доменов</h2>
+        </div>
+
+        <div class="ports-grid">
+          <div class="port-card"><code>:2398</code><strong>MTProto Server</strong><span data-i18n="p.mtproto">Клиенты Telegram (TCP / WS)</span></div>
+          <div class="port-card"><code>:2600</code><strong>Admin Web UI</strong><span data-i18n="p.admin">MD3 Purple панель + авто-пароль</span></div>
+          <div class="port-card"><code>:2599</code><strong>Admin REST API</strong><span data-i18n="p.api">Loopback API управления и импорта</span></div>
+          <div class="port-card"><code>:8081</code><strong>Local Bot API</strong><span data-i18n="p.bot">190+ методов Bot API</span></div>
+          <div class="port-card"><code>:2401</code><strong>Public Web</strong><span data-i18n="p.web">Локальные ссылки и /healthz</span></div>
+          <div class="port-card"><code>PG + Redis</code><strong>Storage</strong><span data-i18n="p.db">PostgreSQL 16/17 и Redis</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUICKSTART -->
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="qs.eyebrow">БЫСТРЫЙ СТАРТ</span>
+          <h2 data-i18n="qs.title">Сборка из исходников за пару минут</h2>
+        </div>
+
+        <div class="code-card">
+          <div class="code-bar">
+            <div class="code-tabs">
+              <button class="qtab active" data-qtab="build" type="button">Build (Go + Web)</button>
+              <button class="qtab" data-qtab="rust" type="button">Rust Control Center</button>
+              <button class="qtab" data-qtab="gifts" type="button">GiftFetch</button>
+            </div>
+            <button id="copyCodeBtn" class="btn btn-tonal btn-sm" type="button" data-i18n="qs.copy">Копировать</button>
+          </div>
+          <pre><code id="codeBlock">git clone https://github.com/FinikDev631/mtpsrv.git
+cd mtpsrv
+
+# 1. Сборка MD3 Purple админ-панели
+cd cmd/telesrv-admin/web && npm ci && npm run build && cd ../../..
+
+# 2. Сборка MTProto-сервера и админки
+go build -o bin/mtpsrv ./cmd/telesrv
+go build -o bin/mtpsrv-admin ./cmd/telesrv-admin
+
+# 3. Поднимите Postgres + Redis и запустите
+cp .env.example .env
+./bin/mtpsrv
+./bin/mtpsrv-admin   # пароль сгенерируется автоматически в лог и .env</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/mtpsrv-logo.svg" alt="mtpsrv" width="28" height="28" />
+        <span><strong>mtpsrv</strong> · Open Source MTProto Server</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/FinikDev631/mtpsrv" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/FinikDev631/mtpsrv/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
