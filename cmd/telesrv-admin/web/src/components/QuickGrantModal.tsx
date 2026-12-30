@@ -277,7 +277,9 @@ export function CommandPaletteModal({
     { id: "qa-spam", label: "🚫 Выдать / снять Спам-блок (@SpamBot)", hint: "1 клик", run: () => { onClose(); onOpenQuickGrant("spamblock"); } },
     { id: "qa-rating", label: "📈 Изменить рейтинг аккаунта", hint: "1 клик", run: () => { onClose(); onOpenQuickGrant("rating"); } },
     { id: "qa-badges", label: "🛡️ Прозрачные метки Major / Hold", hint: "/bot-verification", run: () => { onClose(); navigate("/bot-verification"); } },
-    { id: "qa-gifts", label: "🎁 Подарки & массовый импорт (Shift-выбор)", hint: "/gifts", run: () => { onClose(); navigate("/gifts"); } }
+    { id: "qa-gifts", label: "🎁 Подарки & массовый импорт (Shift-выбор)", hint: "/gifts", run: () => { onClose(); navigate("/gifts"); } },
+    { id: "qa-alerts", label: "🔔 Алерты и логи в Telegram (777000)", hint: "/server?section=alerts", run: () => { onClose(); navigate("/server?section=alerts"); } },
+    { id: "qa-logs", label: "📜 Живые логи сервера mtpsrv", hint: "/server?section=logs", run: () => { onClose(); navigate("/server?section=logs"); } }
   ];
 
   const routeItems = navSections.flatMap((sec) =>
