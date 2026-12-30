@@ -194,11 +194,11 @@ func New(cfg Config, ledger GiftLedger, verifier Verifier, logger *zap.Logger) (
 	}
 	appName := strings.TrimSpace(cfg.AppName)
 	if appName == "" {
-		appName = "Gramsrv"
+		appName = "mtpsrv"
 	}
 	collectionName := strings.TrimSpace(cfg.CollectionName)
 	if collectionName == "" {
-		collectionName = "InvGram Gifts"
+		collectionName = "mtpsrv Gifts"
 	}
 	if len(collectionName) > 80 {
 		return nil, fmt.Errorf("CustomFragment collection name is too long")

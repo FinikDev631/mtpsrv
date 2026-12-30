@@ -36,7 +36,7 @@ func NewMiniAppsHandler(appName string) http.Handler {
 func NewConfiguredMiniAppsHandler(cfg MiniAppsConfig) http.Handler {
 	appName := strings.TrimSpace(cfg.AppName)
 	if appName == "" {
-		appName = "Gramsrv"
+		appName = "mtpsrv"
 	}
 	logger := cfg.Logger
 	if logger == nil {
@@ -66,7 +66,7 @@ func (m *MiniApps) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/miniapps/botfather/status":
 		_, tokenErr := m.botToken(r.Context(), domain.BotFatherUserID)
 		configured := m.bots != nil && tokenErr == nil
-		message := "Bot management is configured on Gramsrv."
+		message := "Bot management is configured on mtpsrv."
 		if !configured {
 			message = "Bot management needs a server-side Mini App bot token."
 		}

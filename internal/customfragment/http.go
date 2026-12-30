@@ -87,7 +87,7 @@ func (s *Service) ServeWithdrawalPage(w http.ResponseWriter, r *http.Request, re
 		GiftAddress: withdrawal.Gift.GiftAddress,
 	}
 	if strings.TrimSpace(page.Title) == "" {
-		page.Title = "Gramsrv Gift"
+		page.Title = "mtpsrv Gift"
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
