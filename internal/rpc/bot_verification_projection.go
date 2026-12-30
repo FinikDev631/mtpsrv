@@ -270,13 +270,13 @@ func adaptVerificationDescription(desc, peerKind string) string {
 	orgPart := strings.TrimPrefix(trimmed, genericPrefix)
 	switch peerKind {
 	case "bot":
-		return "Этот бот верифицирован организацией " + orgPart
+		return "Бот верифицирован организацией " + orgPart
 	case "channel":
-		return "Этот канал верифицирован организацией " + orgPart
+		return "Канал верифицирован организацией " + orgPart
 	case "group":
-		return "Эта группа верифицирована организацией " + orgPart
+		return "Группа верифицирована организацией " + orgPart
 	default:
-		return "Этот аккаунт верифицирован организацией " + orgPart
+		return "Аккаунт верифицирован организацией " + orgPart
 	}
 }
 
