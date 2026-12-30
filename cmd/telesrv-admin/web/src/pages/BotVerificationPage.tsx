@@ -339,22 +339,22 @@ function QuickTransparentBadgesCard({
         <div>
           <strong>Прозрачные метки Major / Hold и свои значки (1 клик)</strong>
           <div className="entity-subtitle">
-            Бот-верификатор выбирается автоматически — выберите метку, укажите ID цели и нажмите «Выдать». Можно загружать свои .svg и .tgs прямо отсюда.
+            Бот-верификатор выбирается автоматически — выберите метку, укажите ID цели и нажмите «Выдать». Можно загружать свои .png (фон удаляется автоматически), .svg и .tgs прямо отсюда.
           </div>
         </div>
         <button className="btn icon-text" type="button" onClick={() => setUploadOpen((v) => !v)}>
-          <Plus size={15} /> {uploadOpen ? "Скрыть загрузчик" : "Загрузить свою метку (.svg / .tgs)"}
+          <Plus size={15} /> {uploadOpen ? "Скрыть загрузчик" : "Загрузить свою метку (.png / .svg / .tgs)"}
         </button>
       </div>
 
       {uploadOpen && (
         <div style={{ padding: 14, borderRadius: 16, background: "rgba(208, 188, 255, 0.06)", border: "1px solid rgba(208, 188, 255, 0.22)", display: "grid", gap: 10 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <label className="field-inline" style={{ flex: "1 1 180px" }}>
-              <span>Файл (.svg или .tgs)</span>
+            <label className="field-inline" style={{ flex: "1 1 200px" }}>
+              <span>Файл (.png авто-фон, .svg или .tgs)</span>
               <input
                 type="file"
-                accept=".svg,.tgs"
+                accept=".png,.svg,.tgs,image/png,image/svg+xml"
                 disabled={upBusy}
                 onChange={(e) => handleBadgeFile(e.target.files?.[0] ?? null)}
               />
@@ -378,13 +378,20 @@ function QuickTransparentBadgesCard({
               <span>Адаптивная (<code>text_color: true</code>) — синяя в чатах, прозрачная под NFT-профиль</span>
             </label>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-              {upSvgPreview && (
+              {upSvgPreview ? (
                 <span
                   title="Превью SVG"
                   style={{ width: 30, height: 30, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#1e222e", borderRadius: 8, padding: 3 }}
                   dangerouslySetInnerHTML={{ __html: upSvgPreview }}
                 />
-              )}
+              ) : upFileBase64.startsWith("data:image/png") ? (
+                <img
+                  src={upFileBase64}
+                  alt="Превью PNG"
+                  title="Превью PNG (фон будет удалён автоматически)"
+                  style={{ width: 32, height: 32, objectFit: "contain", background: "#1e222e", borderRadius: 8, padding: 3 }}
+                />
+              ) : null}
               <button className="btn primary icon-text" type="button" onClick={() => void uploadCustomBadge()} disabled={upBusy}>
                 {upBusy ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} Создать метку и авто-бота
               </button>

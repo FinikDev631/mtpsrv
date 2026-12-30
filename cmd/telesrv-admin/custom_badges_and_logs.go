@@ -9,7 +9,7 @@ import (
 )
 
 func (s *server) handleUploadVerificationBadgeAPI(w http.ResponseWriter, r *http.Request) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
 	if err != nil {
 		writeAPIError(w, http.StatusBadRequest, "read request body: "+err.Error())
 		return

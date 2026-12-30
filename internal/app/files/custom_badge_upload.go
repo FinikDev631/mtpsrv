@@ -31,8 +31,8 @@ func (s *Service) UploadCustomBadge(ctx context.Context, name, fileName string, 
 	if len(raw) == 0 {
 		return domain.Document{}, fmt.Errorf("empty badge file")
 	}
-	if len(raw) > 512*1024 {
-		return domain.Document{}, fmt.Errorf("badge file exceeds 512 KB limit")
+	if len(raw) > 2*1024*1024 {
+		return domain.Document{}, fmt.Errorf("badge file exceeds 2 MB limit")
 	}
 
 	var tgsBody []byte
@@ -44,13 +44,18 @@ func (s *Service) UploadCustomBadge(ctx context.Context, name, fileName string, 
 			return domain.Document{}, fmt.Errorf("uploaded .tgs file is not a valid Telegram Lottie animation")
 		}
 		tgsBody = raw
+	} else if isPNG(raw) || strings.HasSuffix(lowerName, ".png") {
+		tgsBody, err = convertPNGToTGS(raw, name, textColor)
+		if err != nil {
+			return domain.Document{}, fmt.Errorf("convert PNG to TGS: %w", err)
+		}
 	} else if strings.HasSuffix(lowerName, ".svg") || bytes.Contains(trimmed, []byte("<svg")) || bytes.Contains(trimmed, []byte("<path")) {
 		tgsBody, err = convertSVGToTGS(string(trimmed), name, textColor)
 		if err != nil {
 			return domain.Document{}, fmt.Errorf("convert SVG to TGS: %w", err)
 		}
 	} else {
-		return domain.Document{}, fmt.Errorf("unsupported badge format: upload a .tgs or .svg file")
+		return domain.Document{}, fmt.Errorf("unsupported badge format: upload a .png, .svg, or .tgs file")
 	}
 
 	if !validTGS(tgsBody) {
