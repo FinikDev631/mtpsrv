@@ -1333,8 +1333,9 @@ type CreateBotRequest struct {
 }
 
 type BroadcastButtonInput struct {
-	Text string `json:"text"`
-	URL  string `json:"url"`
+	Text         string `json:"text"`
+	URL          string `json:"url,omitempty"`
+	CallbackData string `json:"callback_data,omitempty"`
 }
 
 type CreateBroadcastRequest struct {
@@ -2840,7 +2841,20 @@ func (s *Service) CreateBroadcast(ctx context.Context, req CreateBroadcastReques
 			for _, btn := range req.Buttons {
 				text := strings.TrimSpace(btn.Text)
 				url := strings.TrimSpace(btn.URL)
-				if text == "" || url == "" {
+				cb := strings.TrimSpace(btn.CallbackData)
+				if text == "" {
+					continue
+				}
+				if cb != "" || url == "" {
+					if cb == "" {
+						cb = "mtpsrv_cb"
+					}
+					if len(cb) > 64 {
+						cb = cb[:64]
+					}
+					rows = append(rows, []domain.MarkupButton{
+						{Type: domain.MarkupButtonCallback, Text: text, Data: []byte(cb)},
+					})
 					continue
 				}
 				rows = append(rows, []domain.MarkupButton{

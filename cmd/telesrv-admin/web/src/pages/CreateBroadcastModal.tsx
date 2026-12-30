@@ -67,7 +67,8 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
   const [photoBase64, setPhotoBase64] = useState("");
   const [photoName, setPhotoName] = useState("");
   const [photoError, setPhotoError] = useState("");
-  const [buttons, setButtons] = useState<Array<{ text: string; url: string }>>([]);
+  const [buttons, setButtons] = useState<Array<{ text: string; url?: string; callback_data?: string }>>([]);
+  const [btnKind, setBtnKind] = useState<"url" | "callback">("url");
   const [btnText, setBtnText] = useState("");
   const [btnURL, setBtnURL] = useState("");
 
@@ -138,8 +139,16 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
   }
 
   function addButton() {
+    if (!btnText.trim()) return;
+    if (btnKind === "callback") {
+      const cb = btnURL.trim() || `cb_${Date.now()}`;
+      setButtons((prev) => [...prev, { text: btnText.trim(), callback_data: cb }]);
+      setBtnText("");
+      setBtnURL("");
+      return;
+    }
     const url = normalizeURL(btnURL);
-    if (!btnText.trim() || !url) return;
+    if (!url) return;
     setButtons((prev) => [...prev, { text: btnText.trim(), url }]);
     setBtnText("");
     setBtnURL("");
@@ -220,17 +229,26 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
           </div>
 
           <div className="form-field">
-            <span>Inline URL-кнопки под сообщением (необязательно)</span>
+            <span>Inline-кнопки под сообщением (URL или Callback)</span>
             <div className="toolbar" style={{ flexWrap: "wrap", gap: 8 }}>
-              <input value={btnText} onChange={(e) => setBtnText(e.target.value)} placeholder="Текст кнопки" style={{ flex: "1 1 160px" }} />
-              <input value={btnURL} onChange={(e) => setBtnURL(e.target.value)} placeholder="http://127.0.0.1:2401/..." style={{ flex: "1.4 1 220px" }} />
+              <select value={btnKind} onChange={(e) => setBtnKind(e.target.value as "url" | "callback")} style={{ width: 130 }}>
+                <option value="url">URL-ссылка</option>
+                <option value="callback">Callback</option>
+              </select>
+              <input value={btnText} onChange={(e) => setBtnText(e.target.value)} placeholder="Текст кнопки" style={{ flex: "1 1 150px" }} />
+              <input
+                value={btnURL}
+                onChange={(e) => setBtnURL(e.target.value)}
+                placeholder={btnKind === "callback" ? "callback_data (необяз.)" : "https://..."}
+                style={{ flex: "1.3 1 200px" }}
+              />
               <button type="button" className="btn icon-text" onClick={addButton}><Plus size={14} /> Добавить</button>
             </div>
             {buttons.length > 0 && (
               <div className="mtpsrv-chip-group" style={{ marginTop: 6 }}>
                 {buttons.map((b, idx) => (
                   <span key={`${b.text}-${idx}`} className="mtpsrv-chip active">
-                    {b.text} ({b.url.slice(0, 24)})
+                    {b.text} ({b.callback_data ? `cb:${b.callback_data.slice(0, 18)}` : (b.url || "").slice(0, 24)})
                     <button type="button" style={{ background: "none", border: 0, color: "inherit", cursor: "pointer", padding: 0 }} onClick={() => setButtons((prev) => prev.filter((_, i) => i !== idx))}>
                       <X size={12} />
                     </button>
@@ -266,9 +284,15 @@ export function CreateBroadcastModal({ onClose, onCreated }: { onClose: () => vo
             path="/api/actions/create-broadcast"
             payload={() => {
               const effectiveButtons = [...buttons];
-              const pendingURL = normalizeURL(btnURL);
-              if (btnText.trim() && pendingURL) {
-                effectiveButtons.push({ text: btnText.trim(), url: pendingURL });
+              if (btnText.trim()) {
+                if (btnKind === "callback") {
+                  effectiveButtons.push({ text: btnText.trim(), callback_data: btnURL.trim() || `cb_${Date.now()}` });
+                } else {
+                  const pendingURL = normalizeURL(btnURL);
+                  if (pendingURL) {
+                    effectiveButtons.push({ text: btnText.trim(), url: pendingURL });
+                  }
+                }
               }
               return {
                 message: message.trim(),
