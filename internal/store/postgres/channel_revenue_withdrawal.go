@@ -42,14 +42,14 @@ WHERE channel_id=$1 AND currency=$2 AND status='pending' FOR UPDATE`, req.Channe
 		if err := lockActiveRevenueCreatorUserTx(ctx, tx, req.CreatorUserID); err != nil {
 			return err
 		}
-		if err := requireRevenueAuthorizationAdmissionTx(ctx, tx, req.CreatorUserID, req.AuthKeyID, req.AuthorizationCreatedAt); err != nil {
+		if err := requireRevenueAuthorizationAdmissionTx(ctx, tx, req.CreatorUserID, req.AuthKeyID, req.AuthorizationCreatedAt, req.RelaxFreshness); err != nil {
 			return err
 		}
 		if err := requireChannelCreatorMembershipTx(ctx, tx, req.ChannelID, req.CreatorUserID); err != nil {
 			return err
 		}
 		if !req.SkipPasswordCheck {
-			if err := requireRevenuePasswordAdmissionTx(ctx, tx, req.CreatorUserID, req.PasswordChangedAt); err != nil {
+			if err := requireRevenuePasswordAdmissionTx(ctx, tx, req.CreatorUserID, req.PasswordChangedAt, req.RelaxFreshness); err != nil {
 				return err
 			}
 		}
@@ -316,7 +316,7 @@ func lockActiveRevenueCreatorUserTx(ctx context.Context, tx pgx.Tx, creatorUserI
 // before CheckPassword is a version token; locking and comparing it here means
 // a concurrent password change either commits before issuance (and rejects the
 // stale proof) or waits until the command has already linearized.
-func requireRevenuePasswordAdmissionTx(ctx context.Context, tx pgx.Tx, creatorUserID int64, expectedChangedAt time.Time) error {
+func requireRevenuePasswordAdmissionTx(ctx context.Context, tx pgx.Tx, creatorUserID int64, expectedChangedAt time.Time, relaxFreshness bool) error {
 	var hasPassword bool
 	var changedAt *time.Time
 	var passwordMature bool
@@ -333,7 +333,7 @@ FROM account_passwords WHERE user_id=$1 FOR SHARE`, creatorUserID).Scan(&hasPass
 	if changedAt != nil {
 		actualChangedAt = *changedAt
 	}
-	if !hasPassword || actualChangedAt.IsZero() || !actualChangedAt.Equal(expectedChangedAt) || !passwordMature {
+	if !hasPassword || actualChangedAt.IsZero() || !actualChangedAt.Equal(expectedChangedAt) || (!relaxFreshness && !passwordMature) {
 		return &domain.ChannelRevenuePasswordStateChangedError{
 			HasPassword: hasPassword, PasswordChangedAt: actualChangedAt,
 		}
@@ -346,7 +346,7 @@ FROM account_passwords WHERE user_id=$1 FOR SHARE`, creatorUserID).Scan(&hasPass
 // after locking the target user and updates this row; the user -> authorization
 // lock order below therefore gives either an issue-before-rebind command or a
 // fail-closed observation of the new session, never a stale age check.
-func requireRevenueAuthorizationAdmissionTx(ctx context.Context, tx pgx.Tx, creatorUserID int64, authKeyID [8]byte, expectedCreatedAt time.Time) error {
+func requireRevenueAuthorizationAdmissionTx(ctx context.Context, tx pgx.Tx, creatorUserID int64, authKeyID [8]byte, expectedCreatedAt time.Time, relaxFreshness bool) error {
 	var (
 		actualUserID    int64
 		createdAt       time.Time
@@ -364,7 +364,7 @@ FROM authorizations WHERE auth_key_id=$1 FOR SHARE`, authKeyIDToInt64(authKeyID)
 		return err
 	}
 	ownerMatches := actualUserID == creatorUserID
-	if !ownerMatches || passwordPending || !createdAt.Equal(expectedCreatedAt) || !sessionMature {
+	if !ownerMatches || passwordPending || !createdAt.Equal(expectedCreatedAt) || (!relaxFreshness && !sessionMature) {
 		return &domain.ChannelRevenueAuthorizationStateChangedError{
 			HasAuthorization: true,
 			OwnerMatches:     ownerMatches,

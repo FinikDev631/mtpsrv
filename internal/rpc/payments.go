@@ -723,7 +723,8 @@ func (r *Router) onPaymentsGetStarsRevenueWithdrawalURL(ctx context.Context, req
 	issued, err := issuer.IssueChannelRevenueWithdrawal(ctx, domain.ChannelRevenueWithdrawalRequest{
 		ChannelID: owner.ID, CreatorUserID: userID, Currency: currency, Amount: amount,
 		PasswordChangedAt: passwordState.PasswordChangedAt, SkipPasswordCheck: skipPasswordCheck,
-		AuthKeyID: authKeyID, AuthorizationCreatedAt: authorization.CreatedAt, Date: int(now.Unix()),
+		RelaxFreshness: r.cfg.RelaxWithdrawalFreshness,
+		AuthKeyID:      authKeyID, AuthorizationCreatedAt: authorization.CreatedAt, Date: int(now.Unix()),
 	})
 	if err != nil {
 		var passwordStateChanged *domain.ChannelRevenuePasswordStateChangedError
