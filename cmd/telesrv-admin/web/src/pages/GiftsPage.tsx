@@ -308,35 +308,57 @@ export function GiftsPage({ navigate }: { navigate: Navigate }) {
   }
 
   function chooseOfficial(gift: OfficialStarGiftRow, index?: number, event?: React.MouseEvent) {
-    setSourceGiftID(gift.source_gift_id);
-    setTitle(gift.title || t("gifts.officialUnnamed", { id: gift.source_gift_id }));
+    const id = gift.source_gift_id;
+    const isMulti = Boolean(event?.shiftKey || event?.ctrlKey || event?.metaKey);
+
+    if (typeof index === "number") {
+      setLastOfficialIdx(index);
+      let nextIDs: string[];
+      if (isMulti) {
+        // Shift+click / Ctrl+click toggles ONLY this single gift without wiping others or adding extra neighbors.
+        nextIDs = selectedOfficialIDs.includes(id)
+          ? selectedOfficialIDs.filter((item) => item !== id)
+          : [...selectedOfficialIDs, id];
+      } else if (selectedOfficialIDs.includes(id)) {
+        // Clicking an already-selected gift removes only that gift from the selection.
+        nextIDs = selectedOfficialIDs.filter((item) => item !== id);
+      } else {
+        nextIDs = [id];
+      }
+      setSelectedOfficialIDs(nextIDs);
+
+      // Keep form fields synced to the clicked gift (if still selected) or the last remaining selected gift.
+      const focusID = nextIDs.includes(id) ? id : (nextIDs[nextIDs.length - 1] ?? "");
+      const focusGift = focusID ? (officialGifts.find((g) => g.source_gift_id === focusID) ?? gift) : null;
+      if (!focusGift) {
+        setSourceGiftID("");
+        setPreview(null);
+        return;
+      }
+      setSourceGiftID(focusGift.source_gift_id);
+      setTitle(focusGift.title || t("gifts.officialUnnamed", { id: focusGift.source_gift_id }));
+      setLimit(focusGift.limited && focusGift.availability_total > 0 ? String(focusGift.availability_total) : "0");
+      setStars(String(focusGift.stars));
+      setConvertStars(String(focusGift.convert_stars));
+      setIncludeCollectible(focusGift.can_upgrade);
+      setUpgradeStars(focusGift.upgrade_stars);
+      setSupplyTotal(String(focusGift.can_upgrade ? (focusGift.availability_total > 0 ? focusGift.availability_total : Math.max(focusGift.upgrade_variants, 1)) : 0));
+      setSlugPrefix(`official-${focusGift.source_gift_id}`);
+      setPreview(null);
+      return;
+    }
+
+    setSourceGiftID(id);
+    setSelectedOfficialIDs([id]);
+    setTitle(gift.title || t("gifts.officialUnnamed", { id }));
     setLimit(gift.limited && gift.availability_total > 0 ? String(gift.availability_total) : "0");
     setStars(String(gift.stars));
     setConvertStars(String(gift.convert_stars));
     setIncludeCollectible(gift.can_upgrade);
-		setUpgradeStars(gift.upgrade_stars);
+    setUpgradeStars(gift.upgrade_stars);
     setSupplyTotal(String(gift.can_upgrade ? (gift.availability_total > 0 ? gift.availability_total : Math.max(gift.upgrade_variants, 1)) : 0));
-    setSlugPrefix(`official-${gift.source_gift_id}`);
+    setSlugPrefix(`official-${id}`);
     setPreview(null);
-
-    if (typeof index === "number") {
-      if (event?.shiftKey && lastOfficialIdx !== null) {
-        const start = Math.min(lastOfficialIdx, index);
-        const end = Math.max(lastOfficialIdx, index);
-        const rangeIDs = visibleOfficial.slice(start, end + 1).map((g) => g.source_gift_id);
-        setSelectedOfficialIDs((prev) => Array.from(new Set([...prev, ...rangeIDs])));
-      } else if (event?.ctrlKey || event?.metaKey) {
-        setSelectedOfficialIDs((prev) =>
-          prev.includes(gift.source_gift_id)
-            ? prev.filter((id) => id !== gift.source_gift_id)
-            : [...prev, gift.source_gift_id]
-        );
-        setLastOfficialIdx(index);
-      } else {
-        setSelectedOfficialIDs([gift.source_gift_id]);
-        setLastOfficialIdx(index);
-      }
-    }
   }
 
   async function directImport() {
@@ -629,7 +651,7 @@ export function GiftsPage({ navigate }: { navigate: Navigate }) {
                 </div>
                 <div className="official-gift-list" role="listbox" aria-multiselectable="true" aria-label={t("gifts.officialSelect")}>
                   {visibleOfficial.map((gift, idx) => {
-                    const selected = selectedOfficialIDs.includes(gift.source_gift_id) || gift.source_gift_id === sourceGiftID;
+                    const selected = selectedOfficialIDs.includes(gift.source_gift_id);
                     return <button key={gift.source_gift_id} className={`official-gift-option ${selected ? "selected" : ""}`}
                       type="button" role="option" aria-selected={selected} onClick={(e) => chooseOfficial(gift, idx, e)}>
                       <span className="official-gift-option-head">
