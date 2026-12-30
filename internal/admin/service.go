@@ -2127,13 +2127,18 @@ func (s *Service) GrantStars(ctx context.Context, req GrantStarsRequest) (Comman
 		if err := s.notifyStarsBalanceChanged(ctx, balance); err != nil {
 			details["notify_error"] = err.Error()
 		}
+		if err := s.sendGiftStarsBubble(ctx, req.Amount, balance.Balance, domain.BroadcastTargetSelected, []int64{req.UserID}, req.Actor); err != nil {
+			details["gift_bubble_error"] = err.Error()
+		} else {
+			details["gift_bubble_sent"] = true
+		}
 		return CommandResult{Message: "stars granted", Details: details}, nil
 	})
 }
 
 // GrantStarsAll bulk-credits Amount stars to all real users. A dry run only counts the candidates
 // without moving funds; the actual execution completes balance + ledger in a single transaction and
-// returns the number of affected accounts (clients are not notified one by one -- the volume is too large).
+// returns the number of affected accounts, and queues a native MessageActionGiftStars card from 777000.
 func (s *Service) GrantStarsAll(ctx context.Context, req GrantStarsAllRequest) (CommandResult, error) {
 	if req.Amount <= 0 || req.Amount > maxStarsGrant {
 		return CommandResult{}, fmt.Errorf("amount must be between 1 and %d", maxStarsGrant)
@@ -2156,8 +2161,56 @@ func (s *Service) GrantStarsAll(ctx context.Context, req GrantStarsAllRequest) (
 			return CommandResult{}, err
 		}
 		details["users_credited"] = count
+		if count > 0 {
+			if err := s.sendGiftStarsBubble(ctx, req.Amount, -1, domain.BroadcastTargetAll, nil, req.Actor); err != nil {
+				details["gift_bubble_error"] = err.Error()
+			} else {
+				details["gift_bubble_sent"] = true
+			}
+		}
 		return CommandResult{Message: fmt.Sprintf("stars granted to all users: %d", count), Details: details}, nil
 	})
+}
+
+// sendGiftStarsBubble queues a native Telegram MessageActionGiftStars service
+// message from OfficialSystemUserID (777000) so recipients see the official
+// animated Stars gift card in chat.
+func (s *Service) sendGiftStarsBubble(
+	ctx context.Context,
+	stars int64,
+	balanceAfter int64,
+	mode domain.BroadcastTargetMode,
+	userIDs []int64,
+	actor string,
+) error {
+	if s == nil || s.broadcast == nil || stars <= 0 {
+		return nil
+	}
+	richCreator, ok := s.broadcast.(interface {
+		CreateRich(context.Context, string, string, *domain.MessageMedia, *domain.MessageReplyMarkup, domain.BroadcastTargetMode, []int64, string) (domain.Broadcast, error)
+	})
+	if !ok {
+		return nil
+	}
+	fiatCents := stars * 2
+	if fiatCents <= 0 {
+		fiatCents = 1
+	}
+	media := &domain.MessageMedia{
+		Kind: domain.MessageMediaKindService,
+		ServiceAction: &domain.MessageServiceAction{
+			Kind: domain.MessageServiceActionGiftStars,
+			GiftStars: &domain.MessageGiftStarsAction{
+				Currency:      "USD",
+				Amount:        fiatCents,
+				Stars:         stars,
+				TransactionID: fmt.Sprintf("mtpsrv-stars-%d", time.Now().UnixNano()),
+				BalanceAfter:  balanceAfter,
+			},
+		},
+	}
+	_, err := richCreator.CreateRich(ctx, "", "", media, nil, mode, userIDs, actor)
+	return err
 }
 
 // UpdateDonationChain edits one crypto donation chain's RPC/WS endpoint,
