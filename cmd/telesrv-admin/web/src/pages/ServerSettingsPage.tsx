@@ -1014,7 +1014,7 @@ function LiveLogsSection() {
 
 // --- Admin Alerts in Telegram (777000) Configurator -------------------
 
-function AdminAlertsSection() {
+export function AdminAlertsSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);

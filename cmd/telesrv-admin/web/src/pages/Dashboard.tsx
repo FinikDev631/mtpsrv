@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BadgeCheck,
   Ban,
+  Bell,
   Bot,
   Cpu,
   Crown,
@@ -17,6 +18,7 @@ import {
   Smile,
   Star,
   Sticker,
+  Terminal,
   TrendingUp,
   Users,
   UsersRound
@@ -28,6 +30,7 @@ import { useI18n, type TFunction } from "../i18n";
 import { formatBytes, formatQuantity } from "../lib/format";
 import type { Navigate } from "../routing";
 import type { DashboardResponse, StorageStatsResponse } from "../types";
+import { AdminAlertsSection } from "./ServerSettingsPage";
 import { StatsCharts, StatsEconomy, useStats } from "./StatisticsPanel";
 import { withBase } from "../lib/base";
 
@@ -119,7 +122,29 @@ export function Dashboard({ navigate }: { navigate: Navigate }) {
             <strong>Рейтинг Telegram</strong>
             <small>Уровни & корректировка</small>
           </button>
+          <button
+            type="button"
+            className="mtpsrv-action-tile"
+            onClick={() => document.getElementById("dashboard-alerts-777000")?.scrollIntoView({ behavior: "smooth" })}
+          >
+            <Bell size={18} />
+            <strong>Логи в 777000</strong>
+            <small>Алерты в Telegram</small>
+          </button>
+          <button type="button" className="mtpsrv-action-tile" onClick={() => navigate("/server?section=logs")}>
+            <Terminal size={18} />
+            <strong>Живые логи</strong>
+            <small>Поток mtpsrv в реальном времени</small>
+          </button>
         </div>
+      </section>
+
+      <section
+        id="dashboard-alerts-777000"
+        className="overview-panel"
+        style={{ padding: "18px 20px" }}
+      >
+        <AdminAlertsSection />
       </section>
 
       {(error || stats.error) && (
