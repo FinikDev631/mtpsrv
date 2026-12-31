@@ -93,6 +93,14 @@ curl -fsSL https://raw.githubusercontent.com/FinikDev631/mtpsrv/main/scripts/ins
 > Повторный запуск этой же команды безопасно обновит сервер до последнего коммита без потери `.env` и базы данных.
 > Все **151 официальных подарков (124 NFT-сета)** уже лежат прямо в `data/official-gifts/` — локально их можно загрузить в 1 клик через админку (`Подарки → Импорт`) или командой `./bin/mtpsrv-giftimport -dir data/official-gifts -token <TELESRV_ADMIN_API_TOKEN>`.
 
+### Миграция с существующего VPS на `gramsrv` / `telesrv` (с авто-бэкапом)
+
+Скрипт сам найдёт установленный `gramsrv` / `telesrv`, сделает **полный бэкап PostgreSQL (`pg_dump`), `.env` и RSA-ключей** в `/var/backups/mtpsrv-migration-...`, перенесёт `server_rsa.pem` и `data/blobs/` (чтобы **у пользователей не слетели сессии и медиа**), накатит SQL-миграции до `Layer 237` и проверит запуск (при ошибке — остановит миграцию и покажет команду отката):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FinikDev631/mtpsrv/main/scripts/migrate-from-gramsrv.sh | sudo bash
+```
+
 ### Требования (ручная сборка)
 
 - **Go 1.24+** и **Node.js 20+**
