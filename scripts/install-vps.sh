@@ -15,7 +15,6 @@ REPO_URL="${MTPSRV_REPO:-https://github.com/FinikDev631/mtpsrv.git}"
 BRANCH="${MTPSRV_BRANCH:-main}"
 INSTALL_DIR="${MTPSRV_DIR:-/opt/mtpsrv}"
 GO_BOOTSTRAP_VER="${MTPSRV_GO_VERSION:-1.24.2}"
-GIFTS_PACK_URL="${MTPSRV_GIFTS_PACK_URL:-https://github.com/FinikDev631/mtpsrv/releases/download/gifts-v1/official-gifts.tar.gz}"
 SKIP_GIFTS="${MTPSRV_SKIP_GIFTS:-0}"
 
 PURPLE='\033[1;35m'
@@ -213,16 +212,7 @@ fi
 sleep 3
 
 if [[ "${SKIP_GIFTS}" != "1" ]]; then
-  log "8/8 · Загрузка и авто-импорт 151 официального подарка (124 NFT-сета)..."
-  if [[ ! -f "${INSTALL_DIR}/data/official-gifts/manifest.json" ]]; then
-    if curl -fsSL "${GIFTS_PACK_URL}" -o /tmp/mtpsrv-official-gifts.tar.gz; then
-      tar -xzf /tmp/mtpsrv-official-gifts.tar.gz -C "${INSTALL_DIR}/data"
-      rm -f /tmp/mtpsrv-official-gifts.tar.gz
-      ok "Пакет подарков распакован в ${INSTALL_DIR}/data/official-gifts"
-    else
-      warn "Не удалось скачать пакет подарков (${GIFTS_PACK_URL}) — можно импортировать позже вручную"
-    fi
-  fi
+  log "8/8 · Авто-импорт 151 официального подарка (124 NFT-сета) из data/official-gifts..."
   if [[ -f "${INSTALL_DIR}/data/official-gifts/manifest.json" && -n "${API_TOKEN:-}" ]]; then
     for _ in $(seq 1 20); do
       if curl -fsS http://127.0.0.1:2401/healthz >/dev/null 2>&1; then

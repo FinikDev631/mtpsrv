@@ -84,19 +84,14 @@ flowchart LR
 
 ### Автоустановка на VPS в 1 команду (Ubuntu / Debian)
 
-Установщик сам поставит PostgreSQL, Redis, Go, склонирует репозиторий в `/opt/mtpsrv`, сгенерирует криптостойкий пароль и ключи `.env`, соберёт бинарники, поднимет `systemd`-сервисы (`mtpsrv` и `mtpsrv-admin`), откроет порты UFW, **скачает и автоматически импортирует все 151 официальный подарок (124 NFT-сета)** из GitHub Releases и выведет готовый адрес админки + публичный RSA-ключ:
+Установщик сам поставит PostgreSQL, Redis, Go, склонирует репозиторий в `/opt/mtpsrv`, сгенерирует криптостойкий пароль и ключи `.env`, соберёт бинарники, поднимет `systemd`-сервисы (`mtpsrv` и `mtpsrv-admin`), откроет порты UFW, **автоматически импортирует все 151 официальный подарок (124 NFT-сета) из `data/official-gifts`** и выведет готовый адрес админки + публичный RSA-ключ:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/FinikDev631/mtpsrv/main/scripts/install-vps.sh | sudo bash
 ```
 
 > Повторный запуск этой же команды безопасно обновит сервер до последнего коммита без потери `.env` и базы данных.
->
-> **Ручная загрузка пака всех 151 подарков (Windows / Linux):**
-> ```bash
-> mkdir -p data && curl -fsSL https://github.com/FinikDev631/mtpsrv/releases/download/gifts-v1/official-gifts.tar.gz | tar -xzf - -C data
-> ```
-> После распаковки нажмите **«Импортировать все 151»** в админке (`Подарки`) или выполните `./bin/mtpsrv-giftimport -dir data/official-gifts -token <TELESRV_ADMIN_API_TOKEN>`.
+> Все **151 официальных подарков (124 NFT-сета)** уже лежат прямо в `data/official-gifts/` — локально их можно загрузить в 1 клик через админку (`Подарки → Импорт`) или командой `./bin/mtpsrv-giftimport -dir data/official-gifts -token <TELESRV_ADMIN_API_TOKEN>`.
 
 ### Требования (ручная сборка)
 
