@@ -15,6 +15,8 @@ REPO_URL="${MTPSRV_REPO:-https://github.com/FinikDev631/mtpsrv.git}"
 BRANCH="${MTPSRV_BRANCH:-main}"
 INSTALL_DIR="${MTPSRV_DIR:-/opt/mtpsrv}"
 GO_BOOTSTRAP_VER="${MTPSRV_GO_VERSION:-1.24.2}"
+GIFTS_PACK_URL="${MTPSRV_GIFTS_PACK_URL:-https://github.com/FinikDev631/mtpsrv/releases/download/gifts-v1/official-gifts.tar.gz}"
+SKIP_GIFTS="${MTPSRV_SKIP_GIFTS:-0}"
 
 PURPLE='\033[1;35m'
 GREEN='\033[1;32m'
@@ -145,6 +147,7 @@ EOF
   ok "Создан .env и база данных telesrv_main"
 else
   ADMIN_PASS="$(grep -E '^TELESRV_ADMIN_UI_PASSWORD=' "${ENV_FILE}" | head -n1 | cut -d= -f2- || true)"
+  API_TOKEN="$(grep -E '^TELESRV_ADMIN_API_TOKEN=' "${ENV_FILE}" | head -n1 | cut -d= -f2- || true)"
   warn ".env уже существует — сохранён без перезаписи"
 fi
 
@@ -208,6 +211,32 @@ if command -v ufw >/dev/null 2>&1 && ufw status | grep -qi "Status: active"; the
 fi
 
 sleep 3
+
+if [[ "${SKIP_GIFTS}" != "1" ]]; then
+  log "8/8 · Загрузка и авто-импорт 151 официального подарка (124 NFT-сета)..."
+  if [[ ! -f "${INSTALL_DIR}/data/official-gifts/manifest.json" ]]; then
+    if curl -fsSL "${GIFTS_PACK_URL}" -o /tmp/mtpsrv-official-gifts.tar.gz; then
+      tar -xzf /tmp/mtpsrv-official-gifts.tar.gz -C "${INSTALL_DIR}/data"
+      rm -f /tmp/mtpsrv-official-gifts.tar.gz
+      ok "Пакет подарков распакован в ${INSTALL_DIR}/data/official-gifts"
+    else
+      warn "Не удалось скачать пакет подарков (${GIFTS_PACK_URL}) — можно импортировать позже вручную"
+    fi
+  fi
+  if [[ -f "${INSTALL_DIR}/data/official-gifts/manifest.json" && -n "${API_TOKEN:-}" ]]; then
+    for _ in $(seq 1 20); do
+      if curl -fsS http://127.0.0.1:2401/healthz >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    if "${INSTALL_DIR}/bin/mtpsrv-giftimport" -dir "${INSTALL_DIR}/data/official-gifts" -token "${API_TOKEN}" >/tmp/mtpsrv-giftimport.log 2>&1; then
+      ok "Все 151 официальных подарков (с NFT) успешно импортированы на сервер!"
+    else
+      warn "Импорт подарков завершился с предупреждениями (см. /tmp/mtpsrv-giftimport.log)"
+    fi
+  fi
+fi
 
 echo ""
 echo -e "${GREEN}================================================================${NC}"
